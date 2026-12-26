@@ -1,0 +1,182 @@
+//! Purpose: List GS-USB adapters and read their capabilities.
+//! Rationale: `gsusbio` moves frames but does not expose port paths, product names or capabilities.
+//! Reference: plans/20261226_152912_vcan-rs-v0-1-0-windows.md
+
+use std::time::Duration;
+
+use nusb::{
+    ErrorKind, Interface,
+    transfer::{ControlIn, ControlOut, ControlType, Recipient},
+};
+use vcan_core::{
+    CanError,
+    device::{Capabilities, DeviceInfo},
+};
+
+/// Vendor and product ids that `gsusbio` can open.
+const SUPPORTED: [(u16, u16); 4] = [
+    (0x1D50, 0x606F),
+    (0x1209, 0x2323),
+    (0x1CD2, 0x606F),
+    (0x16D0, 0x10B8),
+];
+const TIMEOUT: Duration = Duration::from_secs(1);
+
+const REQUEST_HOST_FORMAT: u8 = 0;
+const REQUEST_BT_CONST: u8 = 4;
+const REQUEST_DEVICE_CONFIG: u8 = 5;
+
+const FEATURE_LISTEN_ONLY: u32 = 1 << 0;
+const FEATURE_LOOPBACK: u32 = 1 << 1;
+const FEATURE_ONE_SHOT: u32 = 1 << 3;
+const FEATURE_TIMESTAMP: u32 = 1 << 4;
+const FEATURE_FD: u32 = 1 << 8;
+const FEATURE_TERMINATION: u32 = 1 << 11;
+
+/// Lists connected adapters without opening them.
+pub async fn list() -> Result<Vec<DeviceInfo>, CanError> {
+    let found = list_usb().await?;
+    Ok(found.into_iter().map(|(info, _)| info).collect())
+}
+
+pub(crate) async fn list_usb() -> Result<Vec<(DeviceInfo, nusb::DeviceInfo)>, CanError> {
+    let devices = nusb::list_devices()
+        .await
+        .map_err(|error| CanError::Open(error.to_string()))?;
+    let mut found = Vec::new();
+    for usb in devices {
+        if SUPPORTED.contains(&(usb.vendor_id(), usb.product_id())) {
+            let serial = usb.get_serial_number_string().await.ok().flatten();
+            let product = usb.get_product_string().await.ok().flatten();
+            let info = DeviceInfo {
+                vendor_id: usb.vendor_id(),
+                product_id: usb.product_id(),
+                product,
+                serial: serial.filter(|serial| !serial.is_empty()),
+                port: port_path(usb.bus_id(), usb.port_chain()),
+                ..DeviceInfo::default()
+            };
+            found.push((info, usb));
+        }
+    }
+    Ok(found)
+}
+
+fn port_path(bus: &str, chain: &[u8]) -> String {
+    let ports: Vec<_> = chain.iter().map(u8::to_string).collect();
+    format!("{bus}-{}", ports.join("."))
+}
+
+/// Opens an idle adapter to read its capabilities. Fills in `capabilities` or `problem`.
+///
+/// The adapter must not be running, because the USB interface has one owner.
+pub async fn probe(device: &mut DeviceInfo) {
+    match read_capabilities(device).await {
+        Ok(capabilities) => device.capabilities = Some(capabilities),
+        Err(problem) => device.problem = Some(problem),
+    }
+}
+
+async fn read_capabilities(device: &DeviceInfo) -> Result<Capabilities, String> {
+    let all = list_usb().await.map_err(|error| error.to_string())?;
+    let (_, usb) = all
+        .into_iter()
+        .find(|(info, _)| info.port == device.port)
+        .ok_or("adapter was unplugged")?;
+    let handle = usb.open().await.map_err(explain)?;
+    let interface = handle
+        .detach_and_claim_interface(0)
+        .await
+        .map_err(explain)?;
+    // Firmware without the legacy byte-order request stalls it, which is harmless.
+    let _ = interface
+        .control_out(
+            ControlOut {
+                control_type: ControlType::Vendor,
+                recipient: Recipient::Interface,
+                request: REQUEST_HOST_FORMAT,
+                value: 0,
+                index: 0,
+                data: &0x0000_BEEF_u32.to_le_bytes(),
+            },
+            TIMEOUT,
+        )
+        .await;
+    let config = read(&interface, REQUEST_DEVICE_CONFIG, 12).await?;
+    let timing = read(&interface, REQUEST_BT_CONST, 40).await?;
+    parse_capabilities(&config, &timing).ok_or_else(|| "short USB reply".to_owned())
+}
+
+async fn read(interface: &Interface, request: u8, length: u16) -> Result<Vec<u8>, String> {
+    interface
+        .control_in(
+            ControlIn {
+                control_type: ControlType::Vendor,
+                recipient: Recipient::Interface,
+                request,
+                value: 0,
+                index: 0,
+                length,
+            },
+            TIMEOUT,
+        )
+        .await
+        .map_err(|error| format!("capability request {request} failed: {error}"))
+}
+
+fn parse_capabilities(config: &[u8], timing: &[u8]) -> Option<Capabilities> {
+    let word = |bytes: &[u8], at: usize| {
+        let bytes = bytes.get(at..at + 4)?;
+        Some(u32::from_le_bytes(bytes.try_into().ok()?))
+    };
+    let features = word(timing, 0)?;
+    let has = |feature| features & feature != 0;
+    Some(Capabilities {
+        // The adapter reports the highest channel index, not the count.
+        channels: config.get(3)?.saturating_add(1),
+        firmware: word(config, 4)?,
+        hardware: word(config, 8)?,
+        clock_hz: word(timing, 4)?,
+        fd: has(FEATURE_FD),
+        listen_only: has(FEATURE_LISTEN_ONLY),
+        loopback: has(FEATURE_LOOPBACK),
+        one_shot: has(FEATURE_ONE_SHOT),
+        hardware_timestamps: has(FEATURE_TIMESTAMP),
+        termination: has(FEATURE_TERMINATION),
+    })
+}
+
+/// Turns an open failure into something the user can act on.
+pub(crate) fn explain(error: nusb::Error) -> String {
+    match error.kind() {
+        ErrorKind::Busy => format!("in use by another program ({error})"),
+        ErrorKind::Unsupported | ErrorKind::NotFound if cfg!(windows) => {
+            format!("WinUSB driver is not installed for interface 0, see README ({error})")
+        }
+        _ => error.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_capabilities() {
+        let mut config = [0; 12];
+        config[4] = 2;
+        config[8] = 1;
+        let mut timing = [0; 40];
+        timing[..4].copy_from_slice(&(FEATURE_FD | FEATURE_LISTEN_ONLY).to_le_bytes());
+        timing[4..8].copy_from_slice(&80_000_000_u32.to_le_bytes());
+        let parsed = parse_capabilities(&config, &timing).unwrap();
+        assert_eq!(
+            (parsed.channels, parsed.firmware, parsed.hardware),
+            (1, 2, 1)
+        );
+        assert_eq!(parsed.clock_hz, 80_000_000);
+        assert!(parsed.fd && parsed.listen_only);
+        assert!(!parsed.loopback && !parsed.termination);
+        assert_eq!(parse_capabilities(&config[..5], &timing), None);
+    }
+}
