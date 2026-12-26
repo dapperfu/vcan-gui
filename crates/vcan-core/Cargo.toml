@@ -1,0 +1,14 @@
+[package]
+name = "vcan-core"
+description = "CAN frames, configuration and interface state shared by the vcan-rs crates"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+bitflags.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
