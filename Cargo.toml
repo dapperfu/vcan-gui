@@ -10,6 +10,7 @@ license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
 vcan-core = { path = "crates/vcan-core" }
+vcan-gs-usb = { path = "crates/vcan-gs-usb" }
 vcan-protocol = { path = "crates/vcan-protocol" }
 
 bitflags = "2"

@@ -9,6 +9,7 @@ license.workspace = true
 [dependencies]
 tokio.workspace = true
 vcan-core.workspace = true
+vcan-gs-usb.workspace = true
 vcan-protocol.workspace = true
 
 [lints]
