@@ -1,6 +1,7 @@
 //! CAN frames, configuration and interface state shared by the vcan-rs crates.
 
 pub mod config;
+pub mod device;
 mod error;
 mod frame;
 pub mod link;
