@@ -1,0 +1,21 @@
+[package]
+name = "vcan-client"
+description = "Blocking client for the vcan-rs broker"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+vcan-core.workspace = true
+vcan-protocol.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+vcan-broker.workspace = true
+
+[lints]
+workspace = true

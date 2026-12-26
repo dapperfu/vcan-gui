@@ -503,6 +503,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "vcan-client"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+ "tokio",
+ "vcan-broker",
+ "vcan-core",
+ "vcan-protocol",
+]
+
+[[package]]
 name = "vcan-core"
 version = "0.1.0"
 dependencies = [
