@@ -9,9 +9,10 @@ rust-version = "1.95"
 license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
-
 bitflags = "2"
+serde = { version = "1", features = ["derive"] }
 thiserror = "2"
+toml = "1"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

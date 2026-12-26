@@ -8,7 +8,9 @@ license.workspace = true
 
 [dependencies]
 bitflags.workspace = true
+serde.workspace = true
 thiserror.workspace = true
+toml.workspace = true
 
 [lints]
 workspace = true
