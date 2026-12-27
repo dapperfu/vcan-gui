@@ -194,7 +194,12 @@ fn parse_capabilities(details: &Details) -> Option<Capabilities> {
 
 /// Turns an open failure into something the user can act on.
 pub(crate) fn explain(error: nusb::Error) -> String {
+    // Windows denies access to an adapter that is already open.
+    const ACCESS_DENIED: u32 = 5;
     match error.kind() {
+        _ if cfg!(windows) && error.os_error() == Some(ACCESS_DENIED) => {
+            format!("in use by another program ({error})")
+        }
         ErrorKind::Busy => format!("in use by another program ({error})"),
         ErrorKind::Unsupported | ErrorKind::NotFound if cfg!(windows) => {
             format!("WinUSB driver is not installed for interface 0, see README ({error})")
