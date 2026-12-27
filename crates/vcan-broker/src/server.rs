@@ -102,7 +102,7 @@ impl Broker {
                 },
                 Command::Shutdown => {
                     reply(&mut write, &Reply::new(Ok(()))).await?;
-                    self.shutdown.notify_one();
+                    self.request_shutdown();
                     return Ok(());
                 }
                 Command::Status => Reply::new(Ok(self.status())),

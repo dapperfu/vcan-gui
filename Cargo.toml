@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["applications/*", "crates/*"]
 
 [workspace.package]
 version = "0.1.0"
@@ -16,6 +16,7 @@ vcan-gs-usb = { path = "crates/vcan-gs-usb" }
 vcan-protocol = { path = "crates/vcan-protocol" }
 
 bitflags = "2"
+clap = { version = "4", features = ["derive"] }
 gsusbio = "0.1.0"
 nusb = { version = "0.2.10", features = ["tokio"] }
 serde = { version = "1", features = ["derive"] }
@@ -24,6 +25,7 @@ thiserror = "2"
 tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
 toml = "1"
 tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

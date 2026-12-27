@@ -79,6 +79,11 @@ impl Broker {
             .remove(name);
     }
 
+    /// Makes [`Broker::serve`] stop every interface and return.
+    pub fn request_shutdown(&self) {
+        self.shutdown.notify_one();
+    }
+
     fn all(&self) -> Vec<Arc<Interface>> {
         self.interfaces
             .read()
