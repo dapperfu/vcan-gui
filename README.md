@@ -58,6 +58,14 @@ vcanctl send can0 123#DEADBEEF
 
 Settings are stored in `%APPDATA%\vcan-rs\config.toml`, and the log is beside it in `vcand.log`. To use another configuration file, choose **Configuration > Open…** in the window, which remembers it.
 
+## Tray icon
+
+Minimise the window and it moves to the tray, beside the clock. Windows may put new icons behind the **^** arrow. Drag the icon out to keep it visible.
+
+- **Colour:** the strip under "CAN" is green while the broker runs, grey while it does not, and red when an interface is unplugged, bus-off or faulty.
+- **Mouse over:** each channel with traffic has its own line with received and sent frames per second, and any errors or lost frames so far. Active channels without traffic share the last line. Windows allows 127 characters, so with many busy channels the rest are counted as "+3 more".
+- **Click** to open the window again. Right-click for **Exit**, which closes only the window. The broker and the gateway keep running.
+
 ## Loopback test
 
 Wire two adapters to the same bus, with 120 Ω at both ends, and start both interfaces. The test transmits with IDs 0x701 and 0x702, so use it only where those are free.

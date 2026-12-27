@@ -86,4 +86,4 @@ Measured on 2026-12-26 with usbip-win2 0.9.8.1.
 - [x] N14 CAN icon for the window and the tray, coloured by the state of the broker
 - [x] N15 Minimise the window to the tray, with a menu to open and exit
 - [x] N16 Active channels and their frame rates when the mouse is over the tray icon
-- [ ] N17 Guide for the tray icon
+- [x] N17 Guide for the tray icon
