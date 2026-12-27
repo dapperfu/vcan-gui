@@ -5,7 +5,10 @@
 // A release build opens no console window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod icon;
+mod summary;
 mod target;
+mod tray;
 mod view;
 mod worker;
 
@@ -15,7 +18,9 @@ use clap::Parser;
 use eframe::egui;
 use vcan_gateway::control::Ports;
 
+use icon::Health;
 use target::Target;
+use tray::Tray;
 use view::{Action, View};
 use worker::Worker;
 
@@ -33,12 +38,23 @@ struct Arguments {
     ports: Ports,
 }
 
+/// Size of the window icon. Windows scales it for the title bar and the taskbar.
+const ICON: u32 = 64;
+
 struct Manager {
     view: View,
     worker: Worker,
+    /// `None` when Windows offers no tray. The window then minimises to the taskbar.
+    tray: Option<Tray>,
 }
 
 impl eframe::App for Manager {
+    fn logic(&mut self, context: &egui::Context, _frame: &mut eframe::Frame) {
+        if let Some(tray) = &mut self.tray {
+            tray.update(context, self.worker.snapshot().broker.as_ref());
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let snapshot = self.worker.snapshot();
         for action in self.view.show(ui, &snapshot) {
@@ -51,6 +67,11 @@ fn main() -> eframe::Result {
     let arguments = Arguments::parse();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
+            .with_icon(egui::IconData {
+                rgba: icon::draw(ICON, Health::Running),
+                width: ICON,
+                height: ICON,
+            })
             .with_inner_size([1100.0, 720.0])
             .with_min_inner_size([720.0, 420.0]),
         ..eframe::NativeOptions::default()
@@ -69,9 +90,13 @@ fn main() -> eframe::Result {
                     worker.perform(Action::Scan);
                 }
             }
+            let tray = Tray::new(&creation.egui_ctx)
+                .map_err(|e| worker.report(format!("Add tray icon: {e}")))
+                .ok();
             Ok(Box::new(Manager {
                 view: View::default(),
                 worker,
+                tray,
             }))
         }),
     )
