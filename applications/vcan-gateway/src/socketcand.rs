@@ -154,11 +154,8 @@ pub fn encode_frame(out: &mut String, frame: &CanFrame) -> bool {
     for byte in frame.payload() {
         let _ = write!(out, "{byte:02X}");
     }
-    out.push_str(if frame.payload().is_empty() {
-        ">"
-    } else {
-        " >"
-    });
+    // An empty frame keeps both spaces, as in socketcand. python-can fails without them.
+    out.push_str(" >");
     true
 }
 
@@ -278,7 +275,7 @@ mod tests {
         let frame = CanFrame::new(0x23, FrameFlags::empty(), &[0x1A, 2]).unwrap();
         assert_eq!(encode(frame), "< frame 023 23.424242 1A02 >");
         let frame = CanFrame::new(0x23, FrameFlags::EXTENDED, &[]).unwrap();
-        assert_eq!(encode(frame), "< frame 00000023 23.424242 >");
+        assert_eq!(encode(frame), "< frame 00000023 23.424242  >");
         let frame = fd_frame(0x23, FrameFlags::BRS, &[1]).unwrap();
         assert_eq!(encode(frame), "< fdframe 023 01 23.424242 01 >");
     }
