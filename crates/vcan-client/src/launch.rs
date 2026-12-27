@@ -1,5 +1,6 @@
 //! Purpose: Start the per-user broker on demand, and stop it.
 //! Constraints: The broker must outlive the program that started it, so it gets its own process group and no console.
+//! Constraints: On a busy machine a broker at normal priority loses received frames, because the adapter's small buffer overflows. It therefore runs at high priority.
 //! Reference: plans/20261226_152912_vcan-rs-v0-1-0-windows.md
 
 use std::{
@@ -41,7 +42,8 @@ pub fn ensure_running(address: SocketAddr, config: Option<&Path>) -> Result<Cont
         use std::os::windows::process::CommandExt;
         const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        process.creation_flags(CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW);
+        const HIGH_PRIORITY_CLASS: u32 = 0x0000_0080;
+        process.creation_flags(CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW | HIGH_PRIORITY_CLASS);
     }
     let mut child = process.spawn()?;
     let deadline = Instant::now() + STARTUP;
