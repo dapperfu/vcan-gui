@@ -3,14 +3,19 @@
 
 use std::{error::Error, net::SocketAddr, process::ExitCode};
 
-use clap::Parser;
+use clap::{Parser, Subcommand};
 use tracing::error;
 use tracing_subscriber::EnvFilter;
 use vcan_client::ensure_running;
 use vcan_core::config::BrokerSettings;
-use vcan_gateway::gateway::{self, Config};
+use vcan_gateway::{
+    attach,
+    gateway::{self, Config},
+};
 
-/// Makes CAN interfaces available to SavvyCAN and other existing tools.
+/// Makes CAN interfaces available to SavvyCAN, CANgaroo and other existing tools.
+///
+/// Without a command it runs until it is stopped.
 #[derive(Parser)]
 #[command(version)]
 struct Arguments {
@@ -29,6 +34,22 @@ struct Arguments {
     /// Do not announce the servers to tools on this computer
     #[arg(long)]
     no_announce: bool,
+    #[command(subcommand)]
+    action: Option<Action>,
+}
+
+#[derive(Subcommand)]
+enum Action {
+    /// Plug in simulated gs_usb adapters. Needs a running gateway and the usbip-win2 driver
+    Attach {
+        #[arg(required = true)]
+        interfaces: Vec<String>,
+    },
+    /// Unplug simulated gs_usb adapters
+    Detach {
+        #[arg(required = true)]
+        interfaces: Vec<String>,
+    },
 }
 
 fn main() -> ExitCode {
@@ -47,12 +68,30 @@ fn main() -> ExitCode {
 }
 
 fn run(arguments: Arguments) -> Result<(), Box<dyn Error>> {
+    let port = arguments.usbip_port;
+    match arguments.action {
+        Some(Action::Attach { interfaces }) => {
+            for name in interfaces {
+                attach::attach(port, &name)?;
+                println!("{name} attached");
+            }
+            return Ok(());
+        }
+        Some(Action::Detach { interfaces }) => {
+            for name in interfaces {
+                attach::detach(port, &name)?;
+                println!("{name} detached");
+            }
+            return Ok(());
+        }
+        None => {}
+    }
     ensure_running(arguments.broker, None)?;
     gateway::run(Config {
         broker: arguments.broker,
         gvret_port: arguments.gvret_port,
         socketcand_port: arguments.socketcand_port,
-        usbip_port: arguments.usbip_port,
+        usbip_port: port,
         announce: !arguments.no_announce,
     })?;
     Ok(())

@@ -2,6 +2,7 @@
 //! Reference: plans/20261226_161353_native-tool-access.md
 
 pub mod adapter;
+pub mod attach;
 pub mod gateway;
 pub mod gs_usb;
 pub mod gvret;
