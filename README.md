@@ -1,0 +1,98 @@
+# vcan-rs
+
+A CAN broker for Windows. It owns your CAN adapters and shares them, together with virtual CAN buses, between any number of programs. Interfaces keep their names (`can0`, `vcan0`) when adapters are unplugged or the computer restarts.
+
+Version 0.1.0 supports GS-USB adapters such as CANable, and virtual interfaces. Linux is planned but not supported yet.
+
+| Program | Purpose |
+|---|---|
+| `vcan-gui` | Window to bind, start, stop and test interfaces |
+| `vcand` | The broker. Started by the other programs when needed, and keeps running after they close |
+| `vcanctl` | The same from the command line, and sending and printing frames |
+| `vcantest` | Loopback test between two adapters, for benches and CI |
+
+## Build
+
+Install Rust 1.95 or newer with the MSVC toolchain, then run:
+
+```powershell
+cargo build --release
+```
+
+The programs are in `target\release`. Keep them in one folder, because they look for `vcand.exe` beside themselves.
+
+## Prepare an adapter
+
+Windows needs the WinUSB driver for each adapter:
+
+1. Install the driver with [Zadig](https://zadig.akeo.ie). Choose **Options > List All Devices**, then the adapter's **Interface 0**, then **WinUSB**.
+2. Leave the firmware upgrade interface (Interface 1) alone.
+3. Repeat for every adapter.
+
+If `vcanctl scan` still says that the driver is missing, unplug the adapter and plug it in again.
+
+## First use
+
+In the window: open **USB devices**, choose **Bind…** for each adapter, then **Start** it on the **Dashboard**.
+
+From the command line:
+
+```powershell
+vcanctl up
+vcanctl scan
+vcanctl bind can0 --serial YOUR_SERIAL --bitrate 500000 --autostart
+vcanctl start can0
+vcanctl dump can0
+```
+
+In a second terminal:
+
+```powershell
+vcanctl send can0 123#DEADBEEF
+```
+
+`vcan0` to `vcan9` exist from the start and need no hardware.
+
+Settings are stored in `%APPDATA%\vcan-rs\config.toml`, and the log is beside it in `vcand.log`.
+
+## Loopback test
+
+Wire two adapters to the same bus, with 120 Ω at both ends, and start both interfaces. The test transmits with IDs 0x701 and 0x702, so use it only where those are free.
+
+```powershell
+vcantest loopback --bidirectional --report results.json
+```
+
+The exit code is 0 when the test passed, 1 when it failed and 2 when it could not run. Reports are written as JSON, CSV or JUnit XML, depending on the file extension.
+
+Only frames that arrive through the opposite adapter count. Latency is measured by the computer and includes both USB transfers.
+
+## Good to know
+
+- **Any program on this computer can transmit** through the broker, also on a real bus. The broker accepts connections from this computer only (port 29536).
+- **"Sent" does not mean "received".** It means that the adapter's CAN controller took the frame. Another node may not have acknowledged it.
+- **Lost frames in an adapter.** Rarely, an adapter loses a frame without reporting it. The broker counts it under "TX failed" after one second and does not send it again.
+- **High load.** On our bench, 240,000 frames at 89% bus load all arrived, but some took up to 0.2 s and 2 were out of order.
+- **Priority.** The broker runs at high priority when another program starts it. If you start it yourself, use `start /high vcand` in a command prompt. At normal priority on a fully loaded computer, received frames can be lost.
+- **Slow programs** lose the newest frames once their queue is full. The count is shown under "Dropped".
+- **Bus-off** restarts after 100 ms. Bind with `--restart-ms 0` to keep the interface off instead.
+- **No bridging.** Frames are never forwarded from one interface to another.
+
+## Other CAN tools
+
+While an interface is started, the broker holds its adapter, so other programs cannot open that adapter directly. Access for CANgaroo and SavvyCAN through the broker is under development in `applications/vcan-gateway`.
+
+## Write a client
+
+Connect to the broker over TCP and send one JSON object per line:
+
+```json
+{"version":1,"command":"status"}
+{"version":1,"command":"start","interface":"can0"}
+```
+
+`open_data` switches the connection to binary frames. The messages are defined in `crates/vcan-protocol`, and `crates/vcan-client` is a blocking Rust client.
+
+## Licence
+
+MIT or Apache-2.0, at your choice.
