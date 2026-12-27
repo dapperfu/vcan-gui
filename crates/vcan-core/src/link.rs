@@ -8,7 +8,8 @@ use crate::{CanError, CanFrame};
 
 /// A frame to transmit, and where to report the outcome.
 ///
-/// Success means the adapter accepted the frame. It is not a CAN acknowledgement.
+/// Success means the adapter's CAN controller took the frame. It does not prove that
+/// another node acknowledged it: tested firmware also reports success on an empty bus.
 #[derive(Debug)]
 pub struct TxRequest {
     pub frame: CanFrame,

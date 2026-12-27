@@ -7,7 +7,6 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-gsusbio.workspace = true
 nusb.workspace = true
 tokio.workspace = true
 vcan-core.workspace = true

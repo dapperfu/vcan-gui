@@ -1,5 +1,5 @@
 //! Purpose: List GS-USB adapters and read their capabilities.
-//! Rationale: `gsusbio` moves frames but does not expose port paths, product names or capabilities.
+//! Rationale: Listing never opens an adapter, so it is safe while one is running.
 //! Reference: plans/20261226_152912_vcan-rs-v0-1-0-windows.md
 
 use std::time::Duration;
@@ -13,7 +13,7 @@ use vcan_core::{
     device::{Capabilities, DeviceInfo},
 };
 
-/// Vendor and product ids that `gsusbio` can open.
+/// Vendor and product ids of known GS-USB firmware.
 const SUPPORTED: [(u16, u16); 4] = [
     (0x1D50, 0x606F),
     (0x1209, 0x2323),
@@ -26,11 +26,11 @@ const REQUEST_HOST_FORMAT: u8 = 0;
 const REQUEST_BT_CONST: u8 = 4;
 const REQUEST_DEVICE_CONFIG: u8 = 5;
 
-const FEATURE_LISTEN_ONLY: u32 = 1 << 0;
+pub(crate) const FEATURE_LISTEN_ONLY: u32 = 1 << 0;
 const FEATURE_LOOPBACK: u32 = 1 << 1;
 const FEATURE_ONE_SHOT: u32 = 1 << 3;
 const FEATURE_TIMESTAMP: u32 = 1 << 4;
-const FEATURE_FD: u32 = 1 << 8;
+pub(crate) const FEATURE_FD: u32 = 1 << 8;
 const FEATURE_TERMINATION: u32 = 1 << 11;
 
 /// Lists connected adapters without opening them.
@@ -88,55 +88,90 @@ async fn read_capabilities(device: &DeviceInfo) -> Result<Capabilities, String> 
         .detach_and_claim_interface(0)
         .await
         .map_err(explain)?;
+    let details = handshake(&interface, 0).await?;
+    parse_capabilities(&details).ok_or_else(|| "short USB reply".to_owned())
+}
+
+/// Raw replies that describe an adapter.
+pub(crate) struct Details {
+    config: Vec<u8>,
+    /// Feature bits, clock and timing limits.
+    pub limits: Vec<u8>,
+    pub channels: u8,
+    pub features: u32,
+}
+
+pub(crate) async fn handshake(interface: &Interface, channel: u8) -> Result<Details, String> {
     // Firmware without the legacy byte-order request stalls it, which is harmless.
-    let _ = interface
+    let order = 0x0000_BEEF_u32.to_le_bytes();
+    let _ = write(interface, REQUEST_HOST_FORMAT, 0, &order).await;
+    let config = read(interface, REQUEST_DEVICE_CONFIG, 0, 12).await?;
+    let limits = read(interface, REQUEST_BT_CONST, channel, 40).await?;
+    Ok(Details {
+        // The adapter reports the highest channel index, not the count.
+        channels: config.get(3).ok_or("short USB reply")?.saturating_add(1),
+        features: word(&limits, 0).ok_or("short USB reply")?,
+        config,
+        limits,
+    })
+}
+
+pub(crate) fn word(bytes: &[u8], at: usize) -> Option<u32> {
+    let bytes = bytes.get(at..at + 4)?;
+    Some(u32::from_le_bytes(bytes.try_into().ok()?))
+}
+
+pub(crate) async fn write(
+    interface: &Interface,
+    request: u8,
+    channel: u8,
+    data: &[u8],
+) -> Result<(), String> {
+    interface
         .control_out(
             ControlOut {
                 control_type: ControlType::Vendor,
                 recipient: Recipient::Interface,
-                request: REQUEST_HOST_FORMAT,
-                value: 0,
+                request,
+                value: channel.into(),
                 index: 0,
-                data: &0x0000_BEEF_u32.to_le_bytes(),
+                data,
             },
             TIMEOUT,
         )
-        .await;
-    let config = read(&interface, REQUEST_DEVICE_CONFIG, 12).await?;
-    let timing = read(&interface, REQUEST_BT_CONST, 40).await?;
-    parse_capabilities(&config, &timing).ok_or_else(|| "short USB reply".to_owned())
+        .await
+        .map_err(|error| format!("USB request {request} failed: {error}"))
 }
 
-async fn read(interface: &Interface, request: u8, length: u16) -> Result<Vec<u8>, String> {
+pub(crate) async fn read(
+    interface: &Interface,
+    request: u8,
+    channel: u8,
+    length: u16,
+) -> Result<Vec<u8>, String> {
     interface
         .control_in(
             ControlIn {
                 control_type: ControlType::Vendor,
                 recipient: Recipient::Interface,
                 request,
-                value: 0,
+                value: channel.into(),
                 index: 0,
                 length,
             },
             TIMEOUT,
         )
         .await
-        .map_err(|error| format!("capability request {request} failed: {error}"))
+        .map_err(|error| format!("USB request {request} failed: {error}"))
 }
 
-fn parse_capabilities(config: &[u8], timing: &[u8]) -> Option<Capabilities> {
-    let word = |bytes: &[u8], at: usize| {
-        let bytes = bytes.get(at..at + 4)?;
-        Some(u32::from_le_bytes(bytes.try_into().ok()?))
-    };
-    let features = word(timing, 0)?;
-    let has = |feature| features & feature != 0;
+fn parse_capabilities(details: &Details) -> Option<Capabilities> {
+    let has = |feature| details.features & feature != 0;
     Some(Capabilities {
-        // The adapter reports the highest channel index, not the count.
-        channels: config.get(3)?.saturating_add(1),
-        firmware: word(config, 4)?,
-        hardware: word(config, 8)?,
-        clock_hz: word(timing, 4)?,
+        channels: details.channels,
+        firmware: word(&details.config, 4)?,
+        hardware: word(&details.config, 8)?,
+        clock_hz: word(&details.limits, 4)?,
         fd: has(FEATURE_FD),
         listen_only: has(FEATURE_LISTEN_ONLY),
         loopback: has(FEATURE_LOOPBACK),
@@ -163,20 +198,21 @@ mod tests {
 
     #[test]
     fn parses_capabilities() {
-        let mut config = [0; 12];
-        config[4] = 2;
-        config[8] = 1;
-        let mut timing = [0; 40];
-        timing[..4].copy_from_slice(&(FEATURE_FD | FEATURE_LISTEN_ONLY).to_le_bytes());
-        timing[4..8].copy_from_slice(&80_000_000_u32.to_le_bytes());
-        let parsed = parse_capabilities(&config, &timing).unwrap();
-        assert_eq!(
-            (parsed.channels, parsed.firmware, parsed.hardware),
-            (1, 2, 1)
-        );
+        let mut details = Details {
+            config: vec![0; 12],
+            limits: vec![0; 40],
+            channels: 1,
+            features: FEATURE_FD | FEATURE_LISTEN_ONLY,
+        };
+        details.config[4] = 2;
+        details.config[8] = 1;
+        details.limits[4..8].copy_from_slice(&80_000_000_u32.to_le_bytes());
+        let parsed = parse_capabilities(&details).unwrap();
+        assert_eq!((parsed.firmware, parsed.hardware), (2, 1));
         assert_eq!(parsed.clock_hz, 80_000_000);
         assert!(parsed.fd && parsed.listen_only);
         assert!(!parsed.loopback && !parsed.termination);
-        assert_eq!(parse_capabilities(&config[..5], &timing), None);
+        details.config.truncate(5);
+        assert_eq!(parse_capabilities(&details), None);
     }
 }

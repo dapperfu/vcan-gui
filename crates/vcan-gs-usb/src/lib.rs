@@ -2,6 +2,7 @@
 
 mod backend;
 mod discovery;
+mod wire;
 
 pub use backend::open;
 pub use discovery::{list, probe};
