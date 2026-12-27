@@ -23,6 +23,9 @@ struct Arguments {
     /// Port for socketcand
     #[arg(long, default_value_t = 29537)]
     socketcand_port: u16,
+    /// Port for USB/IP, which carries the simulated gs_usb adapters
+    #[arg(long, default_value_t = 3240)]
+    usbip_port: u16,
     /// Do not announce the servers to tools on this computer
     #[arg(long)]
     no_announce: bool,
@@ -49,6 +52,7 @@ fn run(arguments: Arguments) -> Result<(), Box<dyn Error>> {
         broker: arguments.broker,
         gvret_port: arguments.gvret_port,
         socketcand_port: arguments.socketcand_port,
+        usbip_port: arguments.usbip_port,
         announce: !arguments.no_announce,
     })?;
     Ok(())

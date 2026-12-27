@@ -34,15 +34,23 @@ pub struct Transmitter {
 }
 
 impl Transmitter {
-    /// Returns the sequence number, or `None` when `bus` does not exist.
-    pub fn send(&mut self, bus: usize, frame: CanFrame) -> io::Result<Option<u32>> {
-        let Some(&interface) = self.interfaces.get(bus) else {
-            return Ok(None);
-        };
-        // Zero marks frames of other clients.
+    /// Sends a frame. A `bus` that does not exist is ignored.
+    pub fn send(&mut self, bus: usize, frame: CanFrame) -> io::Result<()> {
+        let sequence = self.next_sequence();
+        self.send_as(bus, sequence, frame)
+    }
+
+    /// Zero marks frames of other clients, so it is left out.
+    pub fn next_sequence(&mut self) -> u32 {
         self.sequence = self.sequence.wrapping_add(1).max(1);
-        self.sender.send(interface, self.sequence, frame)?;
-        Ok(Some(self.sequence))
+        self.sequence
+    }
+
+    pub fn send_as(&mut self, bus: usize, sequence: u32, frame: CanFrame) -> io::Result<()> {
+        match self.interfaces.get(bus) {
+            Some(&interface) => self.sender.send(interface, sequence, frame),
+            None => Ok(()),
+        }
     }
 }
 

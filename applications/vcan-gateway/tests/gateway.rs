@@ -1,89 +1,24 @@
 //! End-to-end tests over TCP: real broker, real gateway, and clients that behave like the tools.
 
+mod common;
+
 use std::{
     io::{Read, Write},
-    net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream},
+    net::{SocketAddr, TcpStream},
     thread,
     time::{Duration, Instant},
 };
 
-use vcan_broker::Broker;
-use vcan_client::{
-    Control, DataReceiver, DataSender,
-    protocol::{
-        control::{Command, OpenData},
-        data::Message,
-    },
-};
-use vcan_core::{CanFrame, FrameFlags, config::Settings};
-use vcan_gateway::gateway::{Config, run};
-
-const WAIT: Duration = Duration::from_secs(5);
-
-fn free_port() -> u16 {
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
-    listener.local_addr().unwrap().port()
-}
-
-/// A broker with `vcan0` to `vcan9` and a gateway in front of it.
-fn start() -> Config {
-    let (address, ready) = std::sync::mpsc::channel();
-    thread::spawn(move || {
-        tokio::runtime::Runtime::new().unwrap().block_on(async {
-            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-            let broker = Broker::new(Settings::default(), None);
-            broker.autostart().await;
-            address.send(listener.local_addr().unwrap()).unwrap();
-            broker.serve(listener, 1024).await.unwrap();
-        });
-    });
-    let config = Config {
-        broker: ready.recv().unwrap(),
-        gvret_port: free_port(),
-        socketcand_port: free_port(),
-        announce: false,
-    };
-    thread::spawn(move || run(config).unwrap());
-    config
-}
-
-fn connect(address: SocketAddr) -> TcpStream {
-    let deadline = Instant::now() + WAIT;
-    loop {
-        match TcpStream::connect_timeout(&address, Duration::from_millis(200)) {
-            Ok(stream) => {
-                stream.set_read_timeout(Some(WAIT)).unwrap();
-                return stream;
-            }
-            Err(error) => assert!(Instant::now() < deadline, "{error}"),
-        }
-    }
-}
+use common::{WAIT, connect, peer, received, start};
+use vcan_client::{Control, protocol::control::Command};
+use vcan_core::{CanFrame, FrameFlags};
+use vcan_gateway::gateway::Config;
 
 fn gvret(config: Config, group: u8) -> TcpStream {
     connect(SocketAddr::from((
         [127, 0, 0, 1 + group],
         config.gvret_port,
     )))
-}
-
-fn peer(config: Config, interface: &str) -> (DataSender, DataReceiver, u32) {
-    let request = OpenData {
-        interfaces: vec![interface.into()],
-        ..OpenData::default()
-    };
-    let (sender, receiver, ids) = Control::connect(config.broker)
-        .unwrap()
-        .open_data(request)
-        .unwrap();
-    (sender, receiver, ids[0])
-}
-
-fn received(receiver: &mut DataReceiver) -> CanFrame {
-    match receiver.recv(WAIT).unwrap() {
-        Some(Message::Frame { frame, .. }) => frame,
-        other => panic!("{other:?}"),
-    }
 }
 
 fn expect(stream: &mut TcpStream, expected: &[u8]) {

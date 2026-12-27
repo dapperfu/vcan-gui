@@ -22,7 +22,7 @@ use vcan_core::{InterfaceState, host_time_ns};
 use crate::{
     gvret,
     session::{Event, Skipped, check_bitrate, hang_up, join},
-    socketcand,
+    socketcand, usbip,
 };
 
 /// How often new interfaces are noticed and servers are announced. SavvyCAN expects an announcement at least every 3 s.
@@ -39,6 +39,7 @@ pub struct Config {
     /// SavvyCAN always connects to port 23.
     pub gvret_port: u16,
     pub socketcand_port: u16,
+    pub usbip_port: u16,
     pub announce: bool,
 }
 
@@ -65,6 +66,19 @@ pub fn run(config: Config) -> io::Result<()> {
     accept(listener, "socketcand", move |stream| {
         socketcand_client(config.broker, stream)
     });
+
+    let address = SocketAddr::from((Ipv4Addr::LOCALHOST, config.usbip_port));
+    match TcpListener::bind(address) {
+        Ok(listener) => {
+            info!(%address, "serving gs_usb adapters");
+            let attached = usbip::Attached::default();
+            accept(listener, "usbip", move |stream| {
+                usbip::client(config.broker, &attached, stream)
+            });
+        }
+        // Another USB/IP server may run on this computer. The network protocols still work.
+        Err(error) => warn!(%address, %error, "cannot serve gs_usb adapters"),
+    }
 
     let mut groups = BTreeSet::new();
     let mut reachable = true;
