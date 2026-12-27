@@ -49,21 +49,26 @@ fn run(port: u16, arguments: &[&str]) -> io::Result<String> {
     )))
 }
 
-/// Plugs in the adapter of one interface. The gateway must be running.
+/// Plugs in the adapter of one interface, unless it is plugged in already. The gateway must be running.
 pub fn attach(port: u16, interface: &str) -> io::Result<()> {
+    if find(port, interface)?.is_some() {
+        return Ok(());
+    }
     // Without `--once` the driver would keep trying in the background after a failure.
     run(port, &["attach", "-r", HOST, "-b", interface, "--once"]).map(|_| ())
 }
 
+/// Unplugs the adapter of one interface, if it is plugged in.
 pub fn detach(port: u16, interface: &str) -> io::Result<()> {
+    match find(port, interface)? {
+        Some(hub_port) => run(port, &["detach", "-p", &hub_port]).map(|_| ()),
+        None => Ok(()),
+    }
+}
+
+fn find(port: u16, interface: &str) -> io::Result<Option<String>> {
     let list = run(port, &["port"])?;
-    let hub_port = hub_port(&list, port, interface).ok_or_else(|| {
-        io::Error::new(
-            io::ErrorKind::NotFound,
-            format!("{interface} is not attached"),
-        )
-    })?;
-    run(port, &["detach", "-p", hub_port]).map(|_| ())
+    Ok(hub_port(&list, port, interface).map(str::to_owned))
 }
 
 /// Finds the hub port of an adapter in the output of `usbip port`.

@@ -1,9 +1,9 @@
 //! Purpose: The program that makes broker interfaces available to existing CAN tools.
 //! Reference: plans/20261226_161353_native-tool-access.md
 
-use std::{error::Error, net::SocketAddr, process::ExitCode};
+use std::{error::Error, io, net::SocketAddr, process::ExitCode};
 
-use clap::{Parser, Subcommand};
+use clap::{Args, Parser, Subcommand};
 use tracing::error;
 use tracing_subscriber::EnvFilter;
 use vcan_client::ensure_running;
@@ -41,15 +41,48 @@ struct Arguments {
 #[derive(Subcommand)]
 enum Action {
     /// Plug in simulated gs_usb adapters. Needs a running gateway and the usbip-win2 driver
-    Attach {
-        #[arg(required = true)]
-        interfaces: Vec<String>,
-    },
+    Attach(Selection),
     /// Unplug simulated gs_usb adapters
-    Detach {
-        #[arg(required = true)]
-        interfaces: Vec<String>,
-    },
+    Detach(Selection),
+}
+
+#[derive(Args)]
+#[group(required = true, multiple = false)]
+struct Selection {
+    /// Interface names, for example can0 vcan0
+    interfaces: Vec<String>,
+    /// Every interface of the broker
+    #[arg(long)]
+    all: bool,
+}
+
+/// Applies `action` to each selected interface. One failure does not keep the others from being tried.
+fn for_each(
+    selection: Selection,
+    broker: SocketAddr,
+    done: &str,
+    action: impl Fn(&str) -> io::Result<()>,
+) -> Result<(), Box<dyn Error>> {
+    let names = if selection.all {
+        let list = gateway::interfaces(broker)?;
+        list.into_iter().map(|item| item.name).collect()
+    } else {
+        selection.interfaces
+    };
+    let mut failures = 0;
+    for name in &names {
+        match action(name) {
+            Ok(()) => println!("{name} {done}"),
+            Err(error) => {
+                error!("{name}: {error}");
+                failures += 1;
+            }
+        }
+    }
+    if failures > 0 {
+        return Err(format!("{failures} of {} interfaces failed", names.len()).into());
+    }
+    Ok(())
 }
 
 fn main() -> ExitCode {
@@ -70,19 +103,15 @@ fn main() -> ExitCode {
 fn run(arguments: Arguments) -> Result<(), Box<dyn Error>> {
     let port = arguments.usbip_port;
     match arguments.action {
-        Some(Action::Attach { interfaces }) => {
-            for name in interfaces {
-                attach::attach(port, &name)?;
-                println!("{name} attached");
-            }
-            return Ok(());
+        Some(Action::Attach(selection)) => {
+            return for_each(selection, arguments.broker, "attached", |name| {
+                attach::attach(port, name)
+            });
         }
-        Some(Action::Detach { interfaces }) => {
-            for name in interfaces {
-                attach::detach(port, &name)?;
-                println!("{name} detached");
-            }
-            return Ok(());
+        Some(Action::Detach(selection)) => {
+            return for_each(selection, arguments.broker, "detached", |name| {
+                attach::detach(port, name)
+            });
         }
         None => {}
     }
