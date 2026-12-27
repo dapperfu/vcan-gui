@@ -20,6 +20,8 @@ const SUPPORTED: [(u16, u16); 4] = [
     (0x1CD2, 0x606F),
     (0x16D0, 0x10B8),
 ];
+/// Serial numbers of the adapters that the gateway simulates for other tools.
+const SIMULATED_PREFIX: &str = "vcan-rs-";
 const TIMEOUT: Duration = Duration::from_secs(1);
 
 const REQUEST_HOST_FORMAT: u8 = 0;
@@ -47,6 +49,9 @@ pub(crate) async fn list_usb() -> Result<Vec<(DeviceInfo, nusb::DeviceInfo)>, Ca
     for usb in devices {
         if SUPPORTED.contains(&(usb.vendor_id(), usb.product_id())) {
             let serial = usb.get_serial_number_string().await.ok().flatten();
+            if is_simulated(serial.as_deref()) {
+                continue;
+            }
             let product = usb.get_product_string().await.ok().flatten();
             let info = DeviceInfo {
                 vendor_id: usb.vendor_id(),
@@ -60,6 +65,12 @@ pub(crate) async fn list_usb() -> Result<Vec<(DeviceInfo, nusb::DeviceInfo)>, Ca
         }
     }
     Ok(found)
+}
+
+/// A simulated adapter shows one of the broker's own interfaces. Binding it would connect that
+/// interface to itself.
+fn is_simulated(serial: Option<&str>) -> bool {
+    serial.is_some_and(|serial| serial.starts_with(SIMULATED_PREFIX))
 }
 
 fn port_path(bus: &str, chain: &[u8]) -> String {
@@ -195,6 +206,13 @@ pub(crate) fn explain(error: nusb::Error) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn skips_only_the_gateways_adapters() {
+        assert!(is_simulated(Some("vcan-rs-can0")));
+        assert!(!is_simulated(Some("0049001D4E56511720373434")));
+        assert!(!is_simulated(None));
+    }
 
     #[test]
     fn parses_capabilities() {
