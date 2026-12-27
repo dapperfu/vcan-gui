@@ -219,8 +219,24 @@ fn work(shared: &Shared, action: Action) {
     let outcome = execute(shared, &action);
     shared.update(|snapshot| snapshot.busy = None);
     match outcome {
-        Ok(()) => shared.note(label, false),
+        Ok(()) => {
+            shared.note(label, false);
+            if let Some(next) = follow_up(&action) {
+                work(shared, next);
+            }
+        }
         Err(error) => shared.note(format!("{label}: {error}"), true),
+    }
+}
+
+/// Purpose: Offer every interface over socketcand as soon as the broker runs.
+/// Rationale: Interfaces are opened by name, so one running gateway also serves those added later.
+/// Constraints: A restart is left out, because the gateway survives it and the user may have stopped the gateway.
+/// Reference: plans/20261226_161353_native-tool-access.md
+fn follow_up(action: &Action) -> Option<Action> {
+    match action {
+        Action::StartBroker | Action::OpenConfig(_) => Some(Action::StartGateway),
+        _ => None,
     }
 }
 
@@ -343,5 +359,24 @@ fn export(shared: &Shared, report: &Report) {
     match report.save(&path) {
         Ok(()) => shared.note(format!("Saved {}", path.display()), false),
         Err(error) => shared.note(format!("Cannot save {}: {error}", path.display()), true),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_gateway_starts_with_the_broker_but_not_after_it_was_stopped() {
+        for action in [Action::StartBroker, Action::OpenConfig(None)] {
+            assert!(matches!(follow_up(&action), Some(Action::StartGateway)));
+        }
+        for action in [
+            Action::StartGateway,
+            Action::StopGateway,
+            Action::RestartBroker,
+        ] {
+            assert!(follow_up(&action).is_none());
+        }
     }
 }
