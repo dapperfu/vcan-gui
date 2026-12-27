@@ -103,7 +103,7 @@ impl Default for Settings {
         Self {
             broker: BrokerSettings::default(),
             physical: Vec::new(),
-            virtual_: (0..10)
+            virtual_: (0..2)
                 .map(|index| VirtualConfig {
                     name: format!("vcan{index}"),
                     autostart: true,
@@ -284,11 +284,12 @@ mod tests {
     }
 
     #[test]
-    fn defaults_are_valid_and_create_ten_virtual_interfaces() {
+    fn defaults_are_valid_and_create_two_virtual_interfaces() {
         let settings = Settings::default();
         settings.validate().unwrap();
-        assert_eq!(settings.virtual_.len(), 10);
-        assert_eq!(settings.virtual_[9].name, "vcan9");
+        assert_eq!(settings.virtual_.len(), 2);
+        assert_eq!(settings.virtual_[0].name, "vcan0");
+        assert_eq!(settings.virtual_[1].name, "vcan1");
     }
 
     #[test]
@@ -298,7 +299,7 @@ mod tests {
             physical: vec![bound("can0", "A"), bound("can1", "B")],
             ..Settings::default()
         };
-        settings.virtual_.remove(3);
+        settings.virtual_.remove(1);
         settings.save(&path).unwrap();
         let loaded = Settings::load(&path);
         std::fs::remove_file(&path).unwrap();

@@ -344,7 +344,7 @@ mod tests {
         broker.bind(sim("can0", 0)).await.unwrap();
         broker.bind(sim("can1", 1)).await.unwrap();
         broker.start("can0", Some(250_000)).await.unwrap();
-        broker.delete_virtual("vcan3").await.unwrap();
+        broker.delete_virtual("vcan1").await.unwrap();
         broker.create_range("vcan", 9, 11).await.unwrap();
         let before = broker.status();
         broker.stop_all().await;
@@ -357,7 +357,7 @@ mod tests {
             status.interfaces.iter().map(|i| i.name.clone()).collect()
         };
         assert_eq!(names(&before), names(&after));
-        assert!(!names(&after).contains(&"vcan3".to_owned()));
+        assert!(!names(&after).contains(&"vcan1".to_owned()));
         let can0 = restarted.get("can0").unwrap().info();
         assert_eq!(can0.state, InterfaceState::Active);
         assert_eq!(can0.physical.unwrap().bitrate, 250_000);

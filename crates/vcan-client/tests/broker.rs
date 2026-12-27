@@ -92,7 +92,7 @@ fn virtual_interfaces_are_shared_and_isolated() {
     assert_eq!(next_id(&mut also_0), (ids[0], 0x10));
     assert_eq!(next_id(&mut on_1), (ids[1], 0x11), "vcan1 never saw 0x10");
     let status = Control::connect(address).unwrap().status().unwrap();
-    assert_eq!((status.clients, status.interfaces.len()), (4, 10));
+    assert_eq!((status.clients, status.interfaces.len()), (4, 2));
 }
 
 #[test]

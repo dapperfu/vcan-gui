@@ -31,6 +31,7 @@ pub fn start_broker() -> SocketAddr {
         tokio::runtime::Runtime::new().unwrap().block_on(async {
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
             let broker = Broker::new(Settings::default(), None);
+            broker.create_range("vcan", 2, 9).await.unwrap();
             broker.autostart().await;
             address.send(listener.local_addr().unwrap()).unwrap();
             broker.serve(listener, 1024).await.unwrap();
