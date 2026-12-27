@@ -5,6 +5,7 @@
 // A release build opens no console window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod target;
 mod view;
 mod worker;
 
@@ -12,8 +13,9 @@ use std::{net::SocketAddr, path::PathBuf};
 
 use clap::Parser;
 use eframe::egui;
-use vcan_core::config::BrokerSettings;
+use vcan_gateway::control::Ports;
 
+use target::Target;
 use view::{Action, View};
 use worker::Worker;
 
@@ -21,12 +23,14 @@ use worker::Worker;
 #[derive(Parser)]
 #[command(version)]
 struct Arguments {
-    /// Broker address
-    #[arg(long, default_value_t = BrokerSettings::default().listen)]
-    broker: SocketAddr,
-    /// Configuration file for a broker started by this program
+    /// Broker address [default: the one in the configuration file]
+    #[arg(long)]
+    broker: Option<SocketAddr>,
+    /// Configuration file for a broker started by this program [default: the one last opened in the window]
     #[arg(long)]
     config: Option<PathBuf>,
+    #[command(flatten)]
+    ports: Ports,
 }
 
 struct Manager {
@@ -55,13 +59,16 @@ fn main() -> eframe::Result {
         "Virtual CAN Manager",
         options,
         Box::new(move |creation| {
-            let worker = Worker::new(
-                arguments.broker,
-                arguments.config,
-                creation.egui_ctx.clone(),
-            );
-            worker.perform(Action::StartBroker);
-            worker.perform(Action::Scan);
+            let (target, problem) = Target::initial(arguments.broker, arguments.config);
+            let worker = Worker::new(target, arguments.ports, creation.egui_ctx.clone());
+            match problem {
+                // Starting another broker instead would hide the mistake.
+                Some(problem) => worker.report(problem),
+                None => {
+                    worker.perform(Action::StartBroker);
+                    worker.perform(Action::Scan);
+                }
+            }
             Ok(Box::new(Manager {
                 view: View::default(),
                 worker,

@@ -3849,6 +3849,7 @@ dependencies = [
  "vcan-client",
  "vcan-core",
  "vcan-diagnostics",
+ "vcan-gateway",
  "vcan-protocol",
 ]
 

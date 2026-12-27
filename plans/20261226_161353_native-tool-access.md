@@ -79,5 +79,5 @@ Measured on 2026-12-26 with usbip-win2 0.9.8.1.
 - [x] N09 `make build` puts the release programs in `build/`
 - [x] N10 Gateway reports its state and stops on request
 - [x] N11 Start the gateway in the background, with a log file
-- [ ] N12 Control the gateway, the adapters and the configuration from the window
+- [x] N12 Control the gateway, the adapters and the configuration from the window
 - [ ] N13 Guide for the window and `make build`

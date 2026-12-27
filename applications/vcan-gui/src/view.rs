@@ -2,7 +2,7 @@
 //! Rationale: Drawing does no I/O, so it never blocks and can be tested without a broker or a screen.
 //! Reference: plans/20261226_152912_vcan-rs-v0-1-0-windows.md
 
-use std::{sync::Arc, time::Duration};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use eframe::egui::{
     self, Align, Button, Color32, ComboBox, DragValue, Grid, Layout, ProgressBar, RichText,
@@ -12,7 +12,7 @@ use vcan_core::{InterfaceState, config::PhysicalConfig, device::DeviceInfo};
 use vcan_diagnostics::{DirectionReport, HISTOGRAM_BOUNDS_US, LoopbackConfig, Progress, Report};
 use vcan_protocol::control::{BrokerStatus, Command, InterfaceInfo};
 
-use crate::worker::{Loopback, Snapshot};
+use crate::worker::{Gateway, Loopback, Snapshot};
 
 const GREEN: Color32 = Color32::from_rgb(0x2E, 0x9E, 0x4F);
 const AMBER: Color32 = Color32::from_rgb(0xC9, 0x82, 0x0A);
@@ -32,6 +32,15 @@ pub enum Action {
     RunLoopback(LoopbackConfig),
     CancelLoopback,
     Export(Arc<Report>),
+    /// Asks for a file, then opens it.
+    ChooseConfig,
+    /// `None` is the default file.
+    OpenConfig(Option<PathBuf>),
+    StartGateway,
+    StopGateway,
+    /// Plug in the simulated adapters of these interfaces.
+    Attach(Vec<String>),
+    Detach(Vec<String>),
 }
 
 impl Action {
@@ -45,6 +54,13 @@ impl Action {
             Self::RunLoopback(_) => "Run loopback test".into(),
             Self::CancelLoopback => "Cancel loopback test".into(),
             Self::Export(_) => "Export report".into(),
+            Self::ChooseConfig => "Choose configuration".into(),
+            Self::OpenConfig(Some(path)) => format!("Open {}", path.display()),
+            Self::OpenConfig(None) => "Use the default configuration".into(),
+            Self::StartGateway => "Start gateway".into(),
+            Self::StopGateway => "Stop gateway".into(),
+            Self::Attach(names) => format!("Attach {}", names.join(", ")),
+            Self::Detach(names) => format!("Detach {}", names.join(", ")),
             Self::Send(command) => match command {
                 Command::Bind { config } => format!("Bind {}", config.name),
                 Command::Unbind { interface } => format!("Unbind {interface}"),
@@ -74,6 +90,7 @@ enum Tab {
     #[default]
     Dashboard,
     Devices,
+    Tools,
     Loopback,
     Log,
 }
@@ -140,10 +157,13 @@ impl View {
             ui.add_space(6.0);
             broker_bar(ui, snapshot, &mut actions);
             ui.add_space(4.0);
+            config_bar(ui, snapshot, &mut actions);
+            ui.add_space(4.0);
             ui.horizontal(|ui| {
                 for (tab, name) in [
                     (Tab::Dashboard, "Dashboard"),
                     (Tab::Devices, "USB devices"),
+                    (Tab::Tools, "CAN tools"),
                     (Tab::Loopback, "Loopback test"),
                     (Tab::Log, "Log"),
                 ] {
@@ -162,6 +182,8 @@ impl View {
                 .auto_shrink(false)
                 .show(ui, |ui| match self.tab {
                     Tab::Log => log(ui, snapshot),
+                    // The gateway can outlive the broker, and must then still be stoppable.
+                    Tab::Tools => tools(ui, snapshot, &mut actions),
                     _ if snapshot.broker.is_none() => {
                         ui.label("The broker is not running. Start it to see the interfaces.");
                     }
@@ -559,10 +581,148 @@ fn bitrate(ui: &mut Ui, id: &str, value: &mut u32, options: &[u32]) -> egui::Res
         .response
 }
 
+/// A stopped broker would end a running test and disconnect every client.
+fn idle(snapshot: &Snapshot) -> bool {
+    snapshot.busy.is_none() && !matches!(snapshot.loopback, Loopback::Running(_))
+}
+
+fn config_bar(ui: &mut Ui, snapshot: &Snapshot, actions: &mut Vec<Action>) {
+    let target = &snapshot.target;
+    ui.horizontal(|ui| {
+        ui.label(format!("Broker {}", target.address));
+        ui.separator();
+        // Buttons first, so that a long path cannot push them out of the window.
+        ui.label("Configuration");
+        let open = ui
+            .add_enabled(idle(snapshot), Button::new("Open…"))
+            .on_hover_text(
+                "Switches to the broker of another file and starts it if it is not running. \
+                 Interfaces set to start with the broker go on the bus.",
+            );
+        if open.clicked() {
+            actions.push(Action::ChooseConfig);
+        }
+        if target.config.is_some() {
+            let default = ui.add_enabled(idle(snapshot), Button::new("Use default"));
+            if default.clicked() {
+                actions.push(Action::OpenConfig(None));
+            }
+        }
+        let name = match &target.config {
+            Some(path) => path.display().to_string(),
+            None => "default".into(),
+        };
+        ui.add(egui::Label::new(RichText::new(&name).weak()).truncate())
+            .on_hover_text("Used when this window starts the broker");
+    });
+}
+
+fn tools(ui: &mut Ui, snapshot: &Snapshot, actions: &mut Vec<Action>) {
+    ui.label("The gateway gives CANgaroo, SavvyCAN, python-can and other tools access to the interfaces.");
+    ui.colored_label(
+        AMBER,
+        "A tool can transmit on every running interface, including real buses.",
+    );
+    ui.add_space(8.0);
+    let ready = snapshot.busy.is_none();
+    let status = match &snapshot.gateway {
+        Gateway::Stopped => {
+            ui.horizontal(|ui| {
+                dotted(ui, Color32::GRAY, "Gateway stopped");
+                let start = ui
+                    .add_enabled(
+                        ready && snapshot.broker.is_some(),
+                        Button::new("Start gateway"),
+                    )
+                    .on_disabled_hover_text("Start the broker first");
+                if start.clicked() {
+                    actions.push(Action::StartGateway);
+                }
+            });
+            return;
+        }
+        Gateway::Unknown(problem) => {
+            dotted(ui, RED, "Gateway cannot be controlled");
+            ui.label(problem);
+            return;
+        }
+        Gateway::Running(status) => status,
+    };
+    ui.horizontal(|ui| {
+        dotted(ui, GREEN, "Gateway running");
+        let stop = ui
+            .add_enabled(ready, Button::new("Stop gateway"))
+            .on_hover_text("Disconnects every tool and unplugs the simulated adapters");
+        if stop.clicked() {
+            actions.push(Action::StopGateway);
+        }
+    });
+    if status.broker != snapshot.target.address {
+        ui.colored_label(
+            AMBER,
+            format!(
+                "It serves another broker, at {}. Stop it, then start it again to serve this one.",
+                status.broker
+            ),
+        );
+        return;
+    }
+    let Some(broker) = &snapshot.broker else {
+        ui.label("It waits for the broker.");
+        return;
+    };
+
+    ui.add_space(12.0);
+    ui.heading("Simulated USB adapters");
+    ui.label("Tools for candleLight (gs_usb) adapters, such as CANgaroo, find each attached interface as a USB adapter.");
+    if !snapshot.adapter_driver {
+        ui.horizontal_wrapped(|ui| {
+            ui.colored_label(AMBER, "The usbip-win2 driver is not installed. Get it from");
+            ui.hyperlink("https://github.com/vadimgrn/usbip-win2");
+        });
+        return;
+    }
+    let (attached, detached): (Vec<_>, Vec<_>) = broker
+        .interfaces
+        .iter()
+        .map(|item| item.name.clone())
+        .partition(|name| status.attached.contains(name));
+    ui.horizontal(|ui| {
+        for (label, names, action) in [
+            ("Attach all", detached, Action::Attach as fn(_) -> _),
+            ("Detach all", attached, Action::Detach),
+        ] {
+            let button = ui.add_enabled(ready && !names.is_empty(), Button::new(label));
+            if button.clicked() {
+                actions.push(action(names));
+            }
+        }
+    });
+    ui.add_space(4.0);
+    table(ui, "adapters").show(ui, |ui| {
+        header(ui, &["Interface", "State", "USB adapter", ""]);
+        for item in &broker.interfaces {
+            ui.strong(&item.name);
+            dotted(ui, state_color(item.state), &item.state.to_string());
+            let plugged = status.attached.contains(&item.name);
+            let (text, label, action) = if plugged {
+                ("attached", "Detach", Action::Detach as fn(_) -> _)
+            } else {
+                ("not attached", "Attach", Action::Attach as fn(_) -> _)
+            };
+            ui.label(text);
+            if ui.add_enabled(ready, Button::new(label)).clicked() {
+                actions.push(action(vec![item.name.clone()]));
+            }
+            ui.end_row();
+        }
+    });
+    ui.weak("A stopped interface appears in a tool as bus-off. Let the tool search for devices again after a change.");
+}
+
 fn broker_bar(ui: &mut Ui, snapshot: &Snapshot, actions: &mut Vec<Action>) {
     ui.horizontal(|ui| {
-        // A stopped broker would end a running test and disconnect every client.
-        let idle = snapshot.busy.is_none() && !matches!(snapshot.loopback, Loopback::Running(_));
+        let idle = idle(snapshot);
         match &snapshot.broker {
             Some(broker) => {
                 dotted(ui, GREEN, "Broker running");
@@ -626,6 +786,10 @@ fn status_line(ui: &mut Ui, snapshot: &Snapshot) {
         if let Some(busy) = &snapshot.busy {
             ui.spinner();
             ui.label(format!("{busy}…"));
+            let starts = [Action::StartBroker, Action::StartGateway];
+            if starts.iter().any(|action| action.label() == *busy) {
+                ui.weak("The first start of newly built programs can take minutes while Windows holds them back.");
+            }
         } else if let Some(note) = snapshot.messages.last() {
             if note.failed {
                 ui.colored_label(RED, &note.text);
@@ -1077,6 +1241,83 @@ mod tests {
         let mut harness = window(Tab::Loopback, snapshot);
         assert_eq!(sent(&mut harness, "Stop broker"), Vec::<String>::new());
         assert_eq!(sent(&mut harness, "Cancel test"), ["Cancel loopback test"]);
+    }
+
+    fn gateway(attached: &[&str]) -> Snapshot {
+        let mut snapshot = running(vec![
+            interface("can0", InterfaceState::Active, true),
+            interface("vcan0", InterfaceState::Active, false),
+        ]);
+        snapshot.adapter_driver = true;
+        snapshot.gateway = Gateway::Running(vcan_gateway::control::Status {
+            broker: snapshot.target.address,
+            usbip_port: 3240,
+            attached: attached.iter().map(|&name| name.to_owned()).collect(),
+        });
+        snapshot
+    }
+
+    #[test]
+    fn the_gateway_is_started_and_stopped() {
+        let mut harness = window(Tab::Tools, Snapshot::default());
+        assert_eq!(sent(&mut harness, "Start gateway"), Vec::<String>::new());
+        let mut harness = window(Tab::Tools, running(Vec::new()));
+        assert_eq!(sent(&mut harness, "Start gateway"), ["Start gateway"]);
+        let mut harness = window(Tab::Tools, gateway(&[]));
+        assert_eq!(sent(&mut harness, "Stop gateway"), ["Stop gateway"]);
+        // It must be stoppable after the broker went away.
+        let mut orphan = gateway(&[]);
+        orphan.broker = None;
+        let mut harness = window(Tab::Tools, orphan);
+        assert_eq!(sent(&mut harness, "Stop gateway"), ["Stop gateway"]);
+    }
+
+    #[test]
+    fn a_slow_first_start_is_explained() {
+        for (action, explained) in [(Action::StartGateway, true), (Action::Scan, false)] {
+            let mut snapshot = running(Vec::new());
+            snapshot.busy = Some(action.label());
+            let harness = window(Tab::Tools, snapshot);
+            let hint = harness.query_by_label_contains("The first start");
+            assert_eq!(hint.is_some(), explained);
+        }
+    }
+
+    #[test]
+    fn adapters_are_attached_one_by_one_or_together() {
+        let mut harness = window(Tab::Tools, gateway(&[]));
+        assert_eq!(sent(&mut harness, "Attach all"), ["Attach can0, vcan0"]);
+        assert_eq!(sent(&mut harness, "Detach all"), Vec::<String>::new());
+        let mut harness = window(Tab::Tools, gateway(&["can0"]));
+        assert_eq!(sent(&mut harness, "Attach"), ["Attach vcan0"]);
+        assert_eq!(sent(&mut harness, "Detach"), ["Detach can0"]);
+        assert_eq!(sent(&mut harness, "Attach all"), ["Attach vcan0"]);
+    }
+
+    #[test]
+    fn adapters_of_another_broker_or_without_a_driver_are_not_offered() {
+        let mut other = gateway(&[]);
+        other.target.address = "127.0.0.1:1".parse().unwrap();
+        let mut bare = gateway(&[]);
+        bare.adapter_driver = false;
+        for snapshot in [other, bare] {
+            let harness = window(Tab::Tools, snapshot);
+            assert!(harness.query_by_label("Attach all").is_none());
+            assert!(harness.query_by_label("Stop gateway").is_some());
+        }
+    }
+
+    #[test]
+    fn the_configuration_can_be_changed() {
+        let mut harness = window(Tab::Dashboard, Snapshot::default());
+        assert!(harness.query_by_label("Use default").is_none());
+        assert_eq!(sent(&mut harness, "Open…"), ["Choose configuration"]);
+        let mut snapshot = Snapshot::default();
+        snapshot.target.config = Some("bench.toml".into());
+        let mut harness = window(Tab::Dashboard, snapshot);
+        assert!(harness.query_by_label("bench.toml").is_some());
+        let expected = ["Use the default configuration"];
+        assert_eq!(sent(&mut harness, "Use default"), expected);
     }
 
     #[test]
