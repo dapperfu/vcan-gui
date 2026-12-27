@@ -125,7 +125,7 @@ pub fn run(
     let directions = if config.bidirectional { 2 } else { 1 };
     let total = u64::from(config.count) * directions as u64;
     let start = Instant::now();
-    let started_unix_s = host_time_ns() / 1_000_000_000;
+    let started_ns = host_time_ns();
     let planned = Duration::from_micros(config.period_us) * config.count;
 
     let mut foreign_frames = 0;
@@ -140,19 +140,17 @@ pub fn run(
         let mut finished_at: Option<Instant> = None;
         let outcome: Result<(), ClientError> = loop {
             match receiver.recv(Duration::from_millis(20)) {
-                Ok(Some(message)) => {
-                    let now = start.elapsed();
-                    match route(&message, config, ids) {
-                        Route::Test(index, payload) if index < directions => {
-                            lock(&trackers[index]).receive(payload, now);
-                        }
-                        Route::Failed(index) if index < directions => {
-                            lock(&trackers[index]).tx_failed();
-                        }
-                        Route::Dropped(count) => tester_dropped = u64::from(count),
-                        _ => foreign_frames += 1,
+                Ok(Some(message)) => match route(&message, config, ids) {
+                    Route::Test(index, payload, arrival_ns) if index < directions => {
+                        let arrival = arrival_ns.saturating_sub(started_ns);
+                        lock(&trackers[index]).receive(payload, Duration::from_nanos(arrival));
                     }
-                }
+                    Route::Failed(index) if index < directions => {
+                        lock(&trackers[index]).tx_failed();
+                    }
+                    Route::Dropped(count) => tester_dropped = u64::from(count),
+                    _ => foreign_frames += 1,
+                },
                 Ok(None) => {}
                 Err(error) => break Err(error),
             }
@@ -202,7 +200,7 @@ pub fn run(
     let bitrate = adapters[0].bitrate.max(1);
     let mut report = Report {
         version: env!("CARGO_PKG_VERSION").into(),
-        started_unix_s,
+        started_unix_s: started_ns / 1_000_000_000,
         simulated,
         config: config.clone(),
         elapsed_s: elapsed.as_secs_f64(),
@@ -273,8 +271,9 @@ fn check_pair(pair: &[InterfaceInfo; 2]) -> Result<bool, LoopbackError> {
 
 #[derive(Debug, PartialEq)]
 enum Route<'a> {
-    /// A test frame of this direction, received through the opposite adapter.
-    Test(usize, &'a [u8]),
+    /// A test frame of this direction, received through the opposite adapter, and the broker's arrival time.
+    /// The tester's own clock would add its scheduling delays to the measurement.
+    Test(usize, &'a [u8], u64),
     Failed(usize),
     Dropped(u32),
     Foreign,
@@ -286,9 +285,9 @@ fn route<'a>(message: &'a Message, config: &LoopbackConfig, ids: &[u32]) -> Rout
             interface, frame, ..
         } if frame.flags.is_empty() => {
             if *interface == ids[1] && frame.identifier == config.id_a {
-                Route::Test(0, frame.payload())
+                Route::Test(0, frame.payload(), frame.timestamp_ns)
             } else if *interface == ids[0] && frame.identifier == config.id_b {
-                Route::Test(1, frame.payload())
+                Route::Test(1, frame.payload(), frame.timestamp_ns)
             } else {
                 Route::Foreign
             }
@@ -383,8 +382,8 @@ mod tests {
         };
         let wire = FrameFlags::empty();
         let (forward, reverse) = (message(20, 0x701, wire), message(10, 0x702, wire));
-        assert_eq!(route(&forward, &config, &ids), Route::Test(0, &[]));
-        assert_eq!(route(&reverse, &config, &ids), Route::Test(1, &[]));
+        assert_eq!(route(&forward, &config, &ids), Route::Test(0, &[], 0));
+        assert_eq!(route(&reverse, &config, &ids), Route::Test(1, &[], 0));
         for foreign in [
             message(20, 0x701, FrameFlags::LOCAL),
             message(10, 0x701, wire),

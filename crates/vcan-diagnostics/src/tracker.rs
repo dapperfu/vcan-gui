@@ -150,7 +150,7 @@ pub struct DirectionReport {
     /// Intact test frames that belong to another run or source.
     pub stale: u64,
     pub tx_failed: u64,
-    /// Host-observed: includes both USB transfers and the broker, not only the bus.
+    /// Host-observed, from the tester's send call to the broker's receive time. Includes both USB transfers, not only the bus.
     pub latency_us: Option<Latency>,
     pub latency_histogram: Vec<u64>,
     pub passed: bool,
