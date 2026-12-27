@@ -42,6 +42,8 @@ pub struct Snapshot {
     pub loopback: Loopback,
     pub target: Target,
     pub gateway: Gateway,
+    /// Where the gateway serves socketcand.
+    pub socketcand_port: u16,
     /// Whether the driver for simulated adapters is installed.
     pub adapter_driver: bool,
 }
@@ -110,6 +112,7 @@ impl Worker {
         let shared = Arc::new(Shared {
             snapshot: Mutex::new(Snapshot {
                 target,
+                socketcand_port: ports.socketcand_port,
                 ..Snapshot::default()
             }),
             cancel: AtomicBool::new(false),
@@ -152,6 +155,10 @@ impl Worker {
                 shared.cancel.store(false, Ordering::Relaxed);
                 shared.update(|s| s.loopback = Loopback::Running(Progress::default()));
                 thread::spawn(move || run_loopback(&shared, &config));
+            }
+            Action::Copy(text) => {
+                shared.context.copy_text(text.clone());
+                shared.note(Action::Copy(text).label(), false);
             }
             Action::Export(report) => {
                 thread::spawn(move || export(&shared, &report));
@@ -311,6 +318,7 @@ fn execute(shared: &Shared, action: &Action) -> Result<(), ClientError> {
         // Handled in `perform`, because they must not hold up the queue.
         Action::RunLoopback(_)
         | Action::CancelLoopback
+        | Action::Copy(_)
         | Action::Export(_)
         | Action::ChooseConfig => {}
     }

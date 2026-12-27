@@ -90,5 +90,5 @@ Measured on 2026-12-26 with usbip-win2 0.9.8.1.
 - [x] N16 Active channels and their frame rates when the mouse is over the tray icon
 - [x] N17 Guide for the tray icon
 - [x] N18 Start the gateway together with the broker
-- [ ] N19 Copy the socketcand connection of an interface
+- [x] N19 Copy the socketcand connection of an interface
 - [ ] N20 Guide for the socketcand connections

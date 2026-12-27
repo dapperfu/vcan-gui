@@ -2,7 +2,12 @@
 //! Rationale: Drawing does no I/O, so it never blocks and can be tested without a broker or a screen.
 //! Reference: plans/20261226_152912_vcan-rs-v0-1-0-windows.md
 
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{
+    net::{Ipv4Addr, SocketAddr},
+    path::PathBuf,
+    sync::Arc,
+    time::Duration,
+};
 
 use eframe::egui::{
     self, Align, Button, Color32, ComboBox, DragValue, Grid, Layout, ProgressBar, RichText,
@@ -10,6 +15,7 @@ use eframe::egui::{
 };
 use vcan_core::{InterfaceState, config::PhysicalConfig, device::DeviceInfo};
 use vcan_diagnostics::{DirectionReport, HISTOGRAM_BOUNDS_US, LoopbackConfig, Progress, Report};
+use vcan_gateway::socketcand;
 use vcan_protocol::control::{BrokerStatus, Command, InterfaceInfo};
 
 use crate::worker::{Gateway, Loopback, Snapshot};
@@ -41,6 +47,8 @@ pub enum Action {
     /// Plug in the simulated adapters of these interfaces.
     Attach(Vec<String>),
     Detach(Vec<String>),
+    /// Put this text on the clipboard.
+    Copy(String),
 }
 
 impl Action {
@@ -61,6 +69,7 @@ impl Action {
             Self::StopGateway => "Stop gateway".into(),
             Self::Attach(names) => format!("Attach {}", names.join(", ")),
             Self::Detach(names) => format!("Detach {}", names.join(", ")),
+            Self::Copy(text) => format!("Copy {text}"),
             Self::Send(command) => match command {
                 Command::Bind { config } => format!("Bind {}", config.name),
                 Command::Unbind { interface } => format!("Unbind {interface}"),
@@ -222,6 +231,7 @@ impl View {
             .iter()
             .partition(|item| item.physical.is_some());
 
+        let server = socketcand_server(snapshot);
         ui.add_space(8.0);
         ui.heading("Physical interfaces");
         if physical.is_empty() {
@@ -232,14 +242,14 @@ impl View {
                 }
             });
         } else {
-            interface_table(ui, "physical", &physical, actions);
+            interface_table(ui, "physical", &physical, server, actions);
         }
         ui.add_space(12.0);
         ui.heading("Virtual interfaces");
         if virtual_.is_empty() {
             ui.label("None.");
         } else {
-            interface_table(ui, "virtual", &virtual_, actions);
+            interface_table(ui, "virtual", &virtual_, server, actions);
         }
     }
 
@@ -844,6 +854,7 @@ fn interface_table(
     ui: &mut Ui,
     id: &str,
     interfaces: &[&InterfaceInfo],
+    server: Option<SocketAddr>,
     actions: &mut Vec<Action>,
 ) {
     let physical = interfaces.iter().any(|item| item.physical.is_some());
@@ -871,7 +882,7 @@ fn interface_table(
                 let identity = config.serial.as_ref().or(config.port.as_ref());
                 ui.monospace(identity.map_or("", String::as_str));
             }
-            interface_buttons(ui, item, actions);
+            interface_buttons(ui, item, server, actions);
             ui.end_row();
             if let Some(detail) = &item.detail {
                 ui.label("");
@@ -882,7 +893,41 @@ fn interface_table(
     });
 }
 
-fn interface_buttons(ui: &mut Ui, item: &InterfaceInfo, actions: &mut Vec<Action>) {
+/// `None` unless a gateway serves the broker that this window shows.
+fn socketcand_server(snapshot: &Snapshot) -> Option<SocketAddr> {
+    match &snapshot.gateway {
+        Gateway::Running(status) if status.broker == snapshot.target.address => Some(
+            SocketAddr::from((Ipv4Addr::LOCALHOST, snapshot.socketcand_port)),
+        ),
+        _ => None,
+    }
+}
+
+/// Purpose: Copy what a tool needs to connect to this interface over socketcand.
+/// Reference: plans/20261226_161353_native-tool-access.md
+fn copy_button(
+    ui: &mut Ui,
+    interface: &str,
+    server: Option<SocketAddr>,
+    actions: &mut Vec<Action>,
+) {
+    let text = server.map(|address| socketcand::connection(interface, address));
+    let button = ui
+        .add_enabled(text.is_some(), Button::new("Copy socketcand"))
+        .on_disabled_hover_text("Start the gateway under CAN tools first");
+    if let Some(text) = text
+        && button.on_hover_text(&text).clicked()
+    {
+        actions.push(Action::Copy(text));
+    }
+}
+
+fn interface_buttons(
+    ui: &mut Ui,
+    item: &InterfaceInfo,
+    server: Option<SocketAddr>,
+    actions: &mut Vec<Action>,
+) {
     ui.horizontal(|ui| {
         let interface = item.name.clone();
         if item.state.is_running() {
@@ -908,6 +953,7 @@ fn interface_buttons(ui: &mut Ui, item: &InterfaceInfo, actions: &mut Vec<Action
         if button.clicked() {
             actions.push(Action::Send(command));
         }
+        copy_button(ui, &item.name, server, actions);
     });
 }
 
@@ -1270,6 +1316,25 @@ mod tests {
         orphan.broker = None;
         let mut harness = window(Tab::Tools, orphan);
         assert_eq!(sent(&mut harness, "Stop gateway"), ["Stop gateway"]);
+    }
+
+    #[test]
+    fn the_socketcand_connection_is_copied_only_while_it_works() {
+        let mut snapshot = gateway(&[]);
+        snapshot.socketcand_port = 29537;
+        snapshot.broker.as_mut().unwrap().interfaces.truncate(1);
+        let mut stopped = snapshot.clone();
+        stopped.gateway = Gateway::Stopped;
+        let mut other = snapshot.clone();
+        other.target.address = "127.0.0.1:1".parse().unwrap();
+        let mut harness = window(Tab::Dashboard, snapshot);
+        let copied = ["Copy can0@vcan-rs (can://127.0.0.1:29537)"];
+        assert_eq!(sent(&mut harness, "Copy socketcand"), copied);
+        for snapshot in [stopped, other] {
+            let mut harness = window(Tab::Dashboard, snapshot);
+            let nothing = Vec::<String>::new();
+            assert_eq!(sent(&mut harness, "Copy socketcand"), nothing);
+        }
     }
 
     #[test]
