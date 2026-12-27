@@ -65,6 +65,8 @@ Measured on 2026-12-26 with usbip-win2 0.9.8.1.
 - CANgaroo 0.7.2 crashed once when it was closed while measuring. The crash dump shows its status panel querying an adapter that it had just closed.
 - The driver's low-latency receive mode shortened only the slowest transfers in a small sample, so the default mode is used.
 - The broker's device scan skips these adapters since commit 689e17d.
+- The window was driven through Windows accessibility against a private broker with two virtual interfaces: start the gateway, attach both adapters, detach one, stop. Windows listed 2, 1 and 0 adapters.
+- The first start of a newly copied `vcan-gateway.exe` was held up for minutes, and later starts took 0.3 s. The cause was not established. Microsoft Defender logged no block.
 
 ## TODO
 
@@ -80,4 +82,4 @@ Measured on 2026-12-26 with usbip-win2 0.9.8.1.
 - [x] N10 Gateway reports its state and stops on request
 - [x] N11 Start the gateway in the background, with a log file
 - [x] N12 Control the gateway, the adapters and the configuration from the window
-- [ ] N13 Guide for the window and `make build`
+- [x] N13 Guide for the window and `make build`

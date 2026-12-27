@@ -6,7 +6,7 @@ Version 0.1.0 supports GS-USB adapters such as CANable, and virtual interfaces. 
 
 | Program | Purpose |
 |---|---|
-| `vcan-gui` | Window to bind, start, stop and test interfaces |
+| `vcan-gui` | Window to bind, start, stop and test interfaces, and to give other CAN tools access |
 | `vcand` | The broker. Started by the other programs when needed, and keeps running after they close |
 | `vcanctl` | The same from the command line, and sending and printing frames |
 | `vcan-gateway` | Access for existing tools such as CANgaroo and SavvyCAN |
@@ -17,10 +17,12 @@ Version 0.1.0 supports GS-USB adapters such as CANable, and virtual interfaces. 
 Install Rust 1.95 or newer with the MSVC toolchain, then run:
 
 ```powershell
-cargo build --release
+make build
 ```
 
-The programs are in `target\release`. Keep them in one folder, because they look for `vcand.exe` beside themselves.
+This puts all programs in `build`. Keep them in one folder, because they look for each other there. Stop programs that run from `build` before you build again, because Windows locks them.
+
+`make` must be GNU make with a Unix shell, for example from [MSYS2](https://www.msys2.org), whose `usr\bin` folder must be on the search path. Without it, run `cargo build --release` and use the programs in `target\release`.
 
 ## Prepare an adapter
 
@@ -54,7 +56,7 @@ vcanctl send can0 123#DEADBEEF
 
 `vcan0` to `vcan9` exist from the start and need no hardware.
 
-Settings are stored in `%APPDATA%\vcan-rs\config.toml`, and the log is beside it in `vcand.log`.
+Settings are stored in `%APPDATA%\vcan-rs\config.toml`, and the log is beside it in `vcand.log`. To use another configuration file, choose **Configuration > Open…** in the window, which remembers it.
 
 ## Loopback test
 
@@ -81,18 +83,24 @@ Only frames that arrive through the opposite adapter count. Latency is measured 
 
 ## Other CAN tools
 
-While an interface is started, the broker holds its adapter, so other programs cannot open that adapter directly. `vcan-gateway` gives them access through the broker, without changes to the tools. Keep it running while you use them:
+While an interface is started, the broker holds its adapter, so other programs cannot open that adapter directly. `vcan-gateway` gives them access through the broker, without changes to the tools.
+
+In the window, open **CAN tools** and choose **Start gateway**. It keeps running after the window closes, and logs to `%APPDATA%\vcan-rs\vcan-gateway.log`. **Attach** and **Detach** plug in and unplug the simulated USB adapters.
+
+From the command line, start it and keep it running:
 
 ```powershell
 vcan-gateway
 ```
+
+`vcan-gateway stop` ends it.
 
 If your broker does not use port 29536, add its address to every command, for example `vcan-gateway --broker 127.0.0.1:29600`.
 
 **CANgaroo and other gs_usb tools** see each interface as a USB adapter named `vcan-rs can0`, `vcan-rs vcan0` and so on:
 
 1. Install the [usbip-win2](https://github.com/vadimgrn/usbip-win2) driver once. It is a third-party kernel driver and needs administrator rights.
-2. While the gateway runs, plug in the simulated adapters from a second terminal:
+2. While the gateway runs, choose **Attach all** in the window, or run this in a second terminal:
 
    ```powershell
    vcan-gateway attach --all
