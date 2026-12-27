@@ -5,6 +5,7 @@
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
+    time::Duration,
 };
 
 use tokio::sync::mpsc;
@@ -15,12 +16,17 @@ use vcan_core::{
     link::{Link, LinkEvent, link},
 };
 
+/// Time until a swallowed frame is reported, as with real adapters.
+const SILENCE: Duration = Duration::from_secs(1);
+
 /// Damage applied to every nth frame on the wire. Zero disables a fault.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Faults {
     pub drop_every: u64,
     pub duplicate_every: u64,
     pub corrupt_every: u64,
+    /// Loses the frame inside the adapter, so its sender learns of it only after [`SILENCE`].
+    pub swallow_every: u64,
 }
 
 /// Simulated adapters. A binding's serial names the wire, and channels 0 and 1 are its two ends.
@@ -89,6 +95,14 @@ impl SimWires {
         let wires = self.clone();
         tokio::spawn(async move {
             while let Some(request) = peer.tx.recv().await {
+                if wires.swallows() {
+                    tokio::spawn(async move {
+                        tokio::time::sleep(SILENCE).await;
+                        let error = CanError::Transmit("the adapter lost the frame".into());
+                        let _ = request.done.send(Err(error));
+                    });
+                    continue;
+                }
                 let outcome = wires.carry(&wire, 1 - channel, request.frame);
                 let _ = request.done.send(outcome);
             }
@@ -102,6 +116,14 @@ impl SimWires {
             }
         });
         Ok(link)
+    }
+
+    fn swallows(&self) -> bool {
+        let mut state = self.lock();
+        let every = state.faults.swallow_every;
+        let swallowed = every != 0 && (state.carried + 1).is_multiple_of(every);
+        state.carried += u64::from(swallowed);
+        swallowed
     }
 
     fn carry(&self, wire: &str, to: u8, mut frame: CanFrame) -> Result<(), CanError> {

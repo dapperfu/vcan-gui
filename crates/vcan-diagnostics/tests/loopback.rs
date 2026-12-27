@@ -145,3 +145,21 @@ fn cancelling_stops_early_and_never_passes() {
     assert!(report.cancelled && !report.passed);
     assert!(report.elapsed_s < 10.0);
 }
+
+#[test]
+fn a_frame_lost_in_an_adapter_does_not_delay_the_others() {
+    let (address, wires) = bench();
+    wires.set_faults(Faults {
+        swallow_every: 300,
+        ..Faults::default()
+    });
+    let config = LoopbackConfig {
+        timeout_ms: 500,
+        ..quick()
+    };
+    let report = execute(address, &config).unwrap();
+    let total = |counter: fn(&DirectionReport) -> u64| -> u64 {
+        report.directions.iter().map(counter).sum()
+    };
+    assert_eq!((total(|d| d.missing), total(|d| d.late)), (3, 0));
+}

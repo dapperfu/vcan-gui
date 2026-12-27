@@ -34,8 +34,9 @@ use crate::{Broker, ClientId, Interface, Subscriber};
 
 /// Frames one client may have waiting for one interface before its connection is no longer read.
 const TX_QUEUE: usize = 64;
-/// Frames of one client that may wait for the adapter's confirmation. Above the adapter's own limit, so it stays busy.
-const TX_PIPELINE: usize = 16;
+/// Frames of one client that may wait for their outcome. Long enough that a frame lost inside the
+/// adapter, whose outcome takes a second, does not hold up the frames after it.
+const TX_PIPELINE: usize = 8192;
 /// Messages written to a client in one system call.
 const WRITE_BATCH: usize = 256;
 /// Time allowed to deliver the last messages to a departing client.
