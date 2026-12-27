@@ -1,0 +1,15 @@
+# Purpose: Collect every release program in build/.
+# Rationale: Programs started from build/ do not lock the files that cargo writes.
+# Constraints: A program that is running from build/ cannot be replaced. Stop it first.
+# Reference: plans/20261226_161353_native-tool-access.md
+
+EXE := $(if $(filter Windows_NT,$(OS)),.exe)
+OUTPUT := $(subst \,/,$(or $(CARGO_TARGET_DIR),target))/release
+# Each folder in applications/ builds one program of the same name.
+PROGRAMS := $(addsuffix $(EXE),$(notdir $(patsubst %/Cargo.toml,%,$(wildcard applications/*/Cargo.toml))))
+
+.PHONY: build
+build:
+	cargo build --release --locked
+	mkdir -p build
+	cp $(addprefix $(OUTPUT)/,$(PROGRAMS)) build/
