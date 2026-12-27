@@ -18,7 +18,7 @@ use vcan_protocol::{
     data::{HEADER_LEN, Message},
 };
 
-pub use launch::{ensure_running, shutdown};
+pub use launch::{ensure_running, shutdown, spawn_beside};
 pub use vcan_protocol as protocol;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_millis(500);
