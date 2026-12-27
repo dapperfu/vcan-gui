@@ -1,0 +1,16 @@
+[package]
+name = "vcanctl"
+description = "Command line control of the vcan-rs broker"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+serde_json.workspace = true
+vcan-client.workspace = true
+vcan-core.workspace = true
+
+[lints]
+workspace = true
