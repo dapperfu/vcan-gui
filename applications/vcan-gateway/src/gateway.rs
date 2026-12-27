@@ -155,7 +155,8 @@ fn accept(
         for stream in listener.incoming().flatten() {
             let serve = serve.clone();
             thread::spawn(move || match serve(stream) {
-                Ok(()) => info!(protocol, "tool disconnected"),
+                // The window connects every second to ask for the state, which must not fill the log.
+                Ok(()) => debug!(protocol, "tool disconnected"),
                 Err(error) => info!(protocol, %error, "tool connection ended"),
             });
         }
