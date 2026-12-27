@@ -1,0 +1,23 @@
+[package]
+name = "vcan-gui"
+description = "Virtual CAN Manager: graphical interface to the vcan-rs broker"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+eframe = "0.38.1"
+rfd = "0.18"
+serde_json.workspace = true
+vcan-client.workspace = true
+vcan-core.workspace = true
+vcan-diagnostics.workspace = true
+vcan-protocol.workspace = true
+
+[dev-dependencies]
+egui_kittest = "0.38.1"
+
+[lints]
+workspace = true
