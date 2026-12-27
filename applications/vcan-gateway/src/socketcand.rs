@@ -2,7 +2,7 @@
 //! Constraints: Text outside `<...>` ends the connection. Otherwise a web page could send CAN frames by hiding commands in an HTTP request body.
 //! Reference: plans/20261226_161353_native-tool-access.md
 
-use std::fmt::Write;
+use std::{fmt::Write, net::SocketAddr};
 
 use vcan_compat::fd_frame;
 use vcan_core::{CanFrame, FrameFlags};
@@ -165,10 +165,21 @@ pub fn encode_frame(out: &mut String, frame: &CanFrame) -> bool {
     true
 }
 
+/// Name of this server in a tool's list.
+const SERVER: &str = "vcan-rs";
+
+/// Purpose: The text that a user pastes into a tool to connect to an interface.
+/// Rationale: SavvyCAN builds the same text from a beacon, so a pasted and a discovered connection are equal.
+/// Constraints: SavvyCAN drops the last character before it reads the port, so the closing bracket is required.
+/// Reference: plans/20261226_161353_native-tool-access.md
+pub fn connection(interface: &str, address: SocketAddr) -> String {
+    format!("{interface}@{SERVER} (can://{address})")
+}
+
 /// The announcement that puts an interface in a tool's list of servers.
-pub fn beacon(interface: &str, address: std::net::SocketAddr) -> String {
+pub fn beacon(interface: &str, address: SocketAddr) -> String {
     format!(
-        "<CANBeacon name=\"vcan-rs\" type=\"SocketCAN\" description=\"vcan-rs interface\">\
+        "<CANBeacon name=\"{SERVER}\" type=\"SocketCAN\" description=\"vcan-rs interface\">\
          <URL>can://{address}</URL><Bus name=\"{interface}\"/></CANBeacon>"
     )
 }
@@ -284,5 +295,12 @@ mod tests {
         assert_eq!(encode(frame), "< frame 00000023 23.424242  >");
         let frame = fd_frame(0x23, FrameFlags::BRS, &[1]).unwrap();
         assert_eq!(encode(frame), "< fdframe 023 01 23.424242 01 >");
+    }
+
+    #[test]
+    fn a_connection_is_the_text_that_savvycan_builds() {
+        let address = SocketAddr::from(([127, 0, 0, 1], 29537));
+        let expected = "vcan0@vcan-rs (can://127.0.0.1:29537)";
+        assert_eq!(connection("vcan0", address), expected);
     }
 }
