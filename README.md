@@ -118,7 +118,7 @@ What to expect:
 - **The bitrate stays as set in the broker.** The gateway logs a warning when a tool asks for another one.
 - **One program per simulated adapter.** Several programs can use the same interface over the network.
 - **Attach again** after a restart of the computer, the gateway or the broker, and after adding interfaces.
-- **CAN FD** frames are skipped for a tool that did not enable CAN FD, and for socketcand.
+- **CAN FD** frames are skipped for a gs_usb tool that did not enable CAN FD. In SavvyCAN, use GVRET for CAN FD.
 - **A fully loaded computer** can delay each frame by about 0.1 s.
 
 ## Write a client
