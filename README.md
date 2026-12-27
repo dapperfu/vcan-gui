@@ -93,7 +93,7 @@ Only frames that arrive through the opposite adapter count. Latency is measured 
 
 While an interface is started, the broker holds its adapter, so other programs cannot open that adapter directly. `vcan-gateway` gives them access through the broker, without changes to the tools.
 
-In the window, open **CAN tools** and choose **Start gateway**. It keeps running after the window closes, and logs to `%APPDATA%\vcan-rs\vcan-gateway.log`. **Attach** and **Detach** plug in and unplug the simulated USB adapters.
+The window starts the gateway together with the broker. To stop it or start it again, open **CAN tools**. It keeps running after the window closes, and logs to `%APPDATA%\vcan-rs\vcan-gateway.log`. **Attach** and **Detach** plug in and unplug the simulated USB adapters.
 
 From the command line, start it and keep it running:
 
@@ -125,7 +125,14 @@ If your broker does not use port 29536, add its address to every command, for ex
 | GVRET | `127.0.0.2`, `127.0.0.3`, … | The next groups of four |
 | socketcand | `127.0.0.1`, port 29537 | One per connection, chosen by name |
 
-Physical interfaces come first, then virtual ones. Restart the gateway after adding or removing interfaces, because that can move an interface to another group.
+For GVRET, physical interfaces come first, then virtual ones. Restart the gateway after adding or removing interfaces, because that can move an interface to another group.
+
+**socketcand** offers every bound adapter and every virtual interface, also those added while the gateway runs. To connect SavvyCAN:
+
+1. Choose **Copy socketcand** beside the interface on the **Dashboard**. This copies, for example, `vcan0@vcan-rs (can://127.0.0.1:29537)`.
+2. In SavvyCAN's new connection window, choose **socketcand** and paste it as the bus. Keep the closing bracket, because SavvyCAN reads a wrong port without it.
+
+For tools that ask for the parts separately, the interface is the part before `@`, and the address and port follow `can://`.
 
 **python-can** works best over socketcand, which needs no driver:
 

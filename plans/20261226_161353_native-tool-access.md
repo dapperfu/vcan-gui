@@ -91,4 +91,4 @@ Measured on 2026-12-26 with usbip-win2 0.9.8.1.
 - [x] N17 Guide for the tray icon
 - [x] N18 Start the gateway together with the broker
 - [x] N19 Copy the socketcand connection of an interface
-- [ ] N20 Guide for the socketcand connections
+- [x] N20 Guide for the socketcand connections
