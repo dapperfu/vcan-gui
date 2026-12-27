@@ -1,25 +1,14 @@
 //! Purpose: The per-user broker process.
-//! Constraints: The log is appended to, because a second instance that fails to start must not erase the first one's log.
 //! Reference: plans/20261226_152912_vcan-rs-v0-1-0-windows.md
 
-use std::{
-    error::Error,
-    fs::{File, OpenOptions},
-    net::SocketAddr,
-    path::{Path, PathBuf},
-    process::ExitCode,
-    sync::Mutex,
-};
+use std::{error::Error, net::SocketAddr, path::PathBuf, process::ExitCode, sync::Mutex};
 
 use clap::Parser;
 use tokio::net::TcpListener;
 use tracing::error;
 use tracing_subscriber::EnvFilter;
 use vcan_broker::Broker;
-use vcan_core::config::{Settings, user_dir};
-
-/// A log larger than this is set aside when the broker starts.
-const MAX_LOG: u64 = 5 * 1024 * 1024;
+use vcan_core::config::{Settings, open_log, user_dir};
 
 /// CAN broker: owns the CAN interfaces and shares them between programs.
 #[derive(Parser)]
@@ -90,15 +79,4 @@ fn start_log(file: Option<&Option<PathBuf>>) -> Result<(), Box<dyn Error>> {
         None => log.with_writer(std::io::stderr).init(),
     }
     Ok(())
-}
-
-fn open_log(path: &Path) -> std::io::Result<File> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    if std::fs::metadata(path).is_ok_and(|data| data.len() > MAX_LOG) {
-        // Fails harmlessly while another broker has the file open.
-        let _ = std::fs::rename(path, path.with_extension("log.old"));
-    }
-    OpenOptions::new().create(true).append(true).open(path)
 }

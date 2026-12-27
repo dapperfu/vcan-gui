@@ -253,6 +253,25 @@ pub fn user_dir() -> PathBuf {
     base.unwrap_or_else(|| PathBuf::from(".")).join("vcan-rs")
 }
 
+/// Purpose: Open the log of a background program.
+/// Rationale: It is appended to, because a second instance that fails to start must not erase the first one's log.
+/// Reference: plans/20261226_161353_native-tool-access.md
+pub fn open_log(path: &Path) -> io::Result<std::fs::File> {
+    /// A log larger than this is set aside.
+    const MAX_LOG: u64 = 5 * 1024 * 1024;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    if std::fs::metadata(path).is_ok_and(|data| data.len() > MAX_LOG) {
+        // Fails harmlessly while another instance has the file open.
+        let _ = std::fs::rename(path, path.with_extension("log.old"));
+    }
+    std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
