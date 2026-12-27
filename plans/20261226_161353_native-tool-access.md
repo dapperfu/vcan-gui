@@ -51,6 +51,10 @@ Measured on 2026-12-26 with usbip-win2 0.9.8.1.
 
 - Windows binds WinUSB to all 12 simulated adapters without an INF file.
 - A WinUSB test program sent and received on `vcan0`. A frame and its echo took 0.2 to 0.4 ms (median). At 100% CPU load and normal priority it was about 90 ms, caused by waiting for the CPU.
+- python-can 4.7.0 on a private broker's `vcan0`: standard, extended and empty frames passed between its gs_usb and socketcand interfaces in both directions, and between two socketcand clients. 1000 of 1000 frames arrived in order each way over gs_usb. Remote frames were not checked, because socketcand cannot carry them.
+- That test found that empty frames over socketcand lacked a space. Fixed in 5df86be.
+- A USB read that times out returns its whole buffer as data, which then damages later frames. The usbip-win2 0.9.8.1 source completes a cancelled request without setting its byte count to 0, which fits. The gateway cannot prevent it. python-can's gs_usb interface passed only with reads that never time out.
+- CANgaroo 0.7.2 crashed once when it was closed while measuring. The crash dump shows its status panel querying an adapter that it had just closed.
 - The driver's low-latency receive mode shortened only the slowest transfers in a small sample, so the default mode is used.
 - The broker's device scan skips these adapters since commit 689e17d.
 
