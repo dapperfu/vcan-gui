@@ -34,6 +34,8 @@ use crate::{Broker, ClientId, Interface, Subscriber};
 
 /// Frames one client may have waiting for one interface before its connection is no longer read.
 const TX_QUEUE: usize = 64;
+/// Frames of one client that may wait for the adapter's confirmation. Above the adapter's own limit, so it stays busy.
+const TX_PIPELINE: usize = 16;
 /// Messages written to a client in one system call.
 const WRITE_BATCH: usize = 256;
 /// Time allowed to deliver the last messages to a departing client.
@@ -274,24 +276,42 @@ impl Session {
     }
 }
 
+/// Submits a client's frames in order, and reports each outcome in the same order.
 async fn transmit(
     interface: Arc<Interface>,
     client: ClientId,
     mut frames: mpsc::Receiver<(u32, CanFrame)>,
     messages: mpsc::Sender<Message>,
 ) {
-    while let Some((sequence, frame)) = frames.recv().await {
-        if let Err(reason) = interface.transmit(client, sequence, frame).await {
-            let error = Message::TxError {
-                interface: interface.id,
-                sequence,
-                reason,
-            };
-            if messages.send(error).await.is_err() {
-                return;
+    let (submitted, mut waiting) = mpsc::channel(TX_PIPELINE);
+    let submit = async {
+        while let Some((sequence, frame)) = frames.recv().await {
+            let outcome = interface.submit(client, frame).await;
+            if submitted.send((sequence, outcome)).await.is_err() {
+                break;
             }
         }
-    }
+        drop(submitted);
+    };
+    let complete = async {
+        while let Some((sequence, outcome)) = waiting.recv().await {
+            let outcome = match outcome {
+                Ok(frame) => interface.complete(client, sequence, frame).await,
+                Err(reason) => Err(reason),
+            };
+            if let Err(reason) = outcome {
+                // Fails only when the client is gone. Its remaining frames are still sent.
+                let _ = messages
+                    .send(Message::TxError {
+                        interface: interface.id,
+                        sequence,
+                        reason,
+                    })
+                    .await;
+            }
+        }
+    };
+    tokio::join!(submit, complete);
 }
 
 async fn write_messages(

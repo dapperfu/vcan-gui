@@ -48,6 +48,12 @@ struct Inner {
     supervisor: Option<(oneshot::Sender<()>, JoinHandle<()>)>,
 }
 
+/// A frame on its way to the adapter. A virtual bus has no outcome to wait for.
+pub(crate) struct Submitted {
+    frame: CanFrame,
+    outcome: Option<oneshot::Receiver<Result<(), CanError>>>,
+}
+
 impl Interface {
     pub fn new(
         id: u32,
@@ -155,6 +161,18 @@ impl Interface {
         sequence: u32,
         frame: CanFrame,
     ) -> Result<(), TxErrorReason> {
+        let submitted = self.submit(client, frame).await?;
+        self.complete(client, sequence, submitted).await
+    }
+
+    /// Purpose: Queue a frame without waiting for the adapter, so one client can keep several in flight.
+    /// Rationale: Waiting for each USB round trip in turn would hold a client well below the bus speed.
+    /// Reference: plans/20261226_152912_vcan-rs-v0-1-0-windows.md
+    pub(crate) async fn submit(
+        &self,
+        client: ClientId,
+        frame: CanFrame,
+    ) -> Result<Submitted, TxErrorReason> {
         let link = {
             let inner = self.lock();
             if inner.locked_by.is_some_and(|holder| holder != client) {
@@ -170,15 +188,32 @@ impl Interface {
         };
         let mut frame = frame.stamped(host_time_ns(), ClockDomain::Host);
         frame.flags -= FrameFlags::LOCAL | FrameFlags::ESI;
-        let virtual_bus = link.is_none();
-        if let Some(link) = link {
-            let (done, outcome) = oneshot::channel();
-            let sent = link.send(TxRequest { frame, done }).await.is_ok()
-                && matches!(outcome.await, Ok(Ok(())));
-            if !sent {
-                self.lock().stats.tx_failed += 1;
-                return Err(TxErrorReason::Failed);
+        let outcome = match link {
+            None => None,
+            Some(link) => {
+                let (done, outcome) = oneshot::channel();
+                // If the link has just closed, `done` is dropped and the outcome reads as a failure.
+                let _ = link.send(TxRequest { frame, done }).await;
+                Some(outcome)
             }
+        };
+        Ok(Submitted { frame, outcome })
+    }
+
+    /// Waits for the adapter, then shows the frame to the other local clients.
+    pub(crate) async fn complete(
+        &self,
+        client: ClientId,
+        sequence: u32,
+        submitted: Submitted,
+    ) -> Result<(), TxErrorReason> {
+        let Submitted { mut frame, outcome } = submitted;
+        let virtual_bus = outcome.is_none();
+        if let Some(outcome) = outcome
+            && !matches!(outcome.await, Ok(Ok(())))
+        {
+            self.lock().stats.tx_failed += 1;
+            return Err(TxErrorReason::Failed);
         }
         frame.flags |= FrameFlags::LOCAL;
         let lost = self.bus.publish(frame, Some((client, sequence)));
