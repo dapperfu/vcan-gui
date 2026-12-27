@@ -54,7 +54,7 @@ In a second terminal:
 vcanctl send can0 123#DEADBEEF
 ```
 
-`vcan0` to `vcan9` exist from the start and need no hardware.
+`vcan0` and `vcan1` exist from the start and need no hardware. To add more, choose **Add virtual interface…** in the window, or run `vcanctl add-virtual vcan 2 5` for `vcan2` to `vcan5`. They are saved in the configuration.
 
 Settings are stored in `%APPDATA%\vcan-rs\config.toml`, and the log is beside it in `vcand.log`. To use another configuration file, choose **Configuration > Open…** in the window, which remembers it.
 
