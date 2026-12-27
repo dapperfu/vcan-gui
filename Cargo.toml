@@ -12,6 +12,7 @@ license = "MIT OR Apache-2.0"
 vcan-broker = { path = "crates/vcan-broker" }
 vcan-client = { path = "crates/vcan-client" }
 vcan-core = { path = "crates/vcan-core" }
+vcan-diagnostics = { path = "crates/vcan-diagnostics" }
 vcan-gs-usb = { path = "crates/vcan-gs-usb" }
 vcan-protocol = { path = "crates/vcan-protocol" }
 
