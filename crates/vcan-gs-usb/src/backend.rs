@@ -89,11 +89,65 @@ async fn claim(usb: &nusb::DeviceInfo) -> Result<(Device, Interface), nusb::Erro
     Ok((device, interface))
 }
 
+type Outcome = oneshot::Sender<Result<(), CanError>>;
+
 /// A frame the adapter has accepted but not yet echoed.
 struct Pending {
     /// Taken once the sender has been told that its frame is overdue.
-    done: Option<oneshot::Sender<Result<(), CanError>>>,
-    deadline: Instant,
+    done: Option<Outcome>,
+    sent: Instant,
+}
+
+/// Frames handed to the adapter, indexed by echo id.
+#[derive(Default)]
+struct InFlight([Option<Pending>; IN_FLIGHT]);
+
+impl InFlight {
+    fn free(&self) -> Option<usize> {
+        self.0.iter().position(Option::is_none)
+    }
+
+    /// With every slot overdue the bus is blocked, so new frames fail at once.
+    fn stuck(&self) -> bool {
+        self.0.iter().flatten().all(|frame| frame.done.is_none())
+    }
+
+    fn add(&mut self, slot: usize, done: Outcome, now: Instant) {
+        self.0[slot] = Some(Pending {
+            done: Some(done),
+            sent: now,
+        });
+    }
+
+    /// Handles an echo. It also frees the slots of frames that the adapter has lost: they were
+    /// already overdue when the echoed frame was sent, so they were passed over.
+    fn confirm(&mut self, echo: u32) {
+        let Some(frame) = self.0.get_mut(echo as usize).and_then(Option::take) else {
+            return;
+        };
+        if let Some(done) = frame.done {
+            let _ = done.send(Ok(()));
+        }
+        for slot in &mut self.0 {
+            if slot
+                .as_ref()
+                .is_some_and(|old| old.done.is_none() && old.sent + TX_TIMEOUT <= frame.sent)
+            {
+                *slot = None;
+            }
+        }
+    }
+
+    /// Reports overdue frames. Their slots stay taken, because the adapter may still hold them.
+    fn expire(&mut self, now: Instant) {
+        for frame in self.0.iter_mut().flatten() {
+            if now >= frame.sent + TX_TIMEOUT
+                && let Some(done) = frame.done.take()
+            {
+                let _ = done.send(Err(blocked()));
+            }
+        }
+    }
 }
 
 struct Channel {
@@ -102,8 +156,7 @@ struct Channel {
     interface: Interface,
     _device: Device,
     number: u8,
-    /// Indexed by echo id.
-    pending: [Option<Pending>; IN_FLIGHT],
+    in_flight: InFlight,
 }
 
 impl Channel {
@@ -151,7 +204,7 @@ impl Channel {
             interface,
             _device: device,
             number,
-            pending: std::array::from_fn(|_| None),
+            in_flight: InFlight::default(),
         };
         channel.set_mode(MODE_RESET, 0).await?;
         channel.purge().await?;
@@ -189,9 +242,8 @@ impl Channel {
         check.set_missed_tick_behavior(MissedTickBehavior::Delay);
         let mut writing = 0;
         let lost = loop {
-            let free = self.pending.iter().position(Option::is_none);
-            // With every slot overdue the bus is blocked, so new frames fail at once.
-            let stuck = self.pending.iter().flatten().all(|p| p.done.is_none());
+            let free = self.in_flight.free();
+            let stuck = self.in_flight.stuck();
             tokio::select! {
                 biased;
                 read = self.input.next_complete() => {
@@ -201,7 +253,7 @@ impl Channel {
                     let input = wire::decode(&read.buffer[..read.actual_len], self.number);
                     self.input.submit(read.buffer);
                     match input {
-                        Input::Echo(id) => self.confirm(id),
+                        Input::Echo(id) => self.in_flight.confirm(id),
                         Input::Events(found) => {
                             for event in found {
                                 let event = match event {
@@ -223,7 +275,7 @@ impl Channel {
                         break Some(error.to_string());
                     }
                 }
-                _ = check.tick() => self.expire(),
+                _ = check.tick() => self.in_flight.expire(Instant::now()),
                 request = tx.recv(), if free.is_some() || stuck => match request {
                     Some(request) => writing += usize::from(self.send(request, free)),
                     None => break None,
@@ -249,10 +301,7 @@ impl Channel {
         match encoded {
             Ok((slot, bytes)) => {
                 self.output.submit(bytes.into());
-                self.pending[slot] = Some(Pending {
-                    done: Some(done),
-                    deadline: Instant::now() + TX_TIMEOUT,
-                });
+                self.in_flight.add(slot, done, Instant::now());
                 true
             }
             Err(error) => {
@@ -261,30 +310,57 @@ impl Channel {
             }
         }
     }
-
-    fn confirm(&mut self, echo: u32) {
-        let slot = self.pending.get_mut(echo as usize);
-        if let Some(Pending {
-            done: Some(done), ..
-        }) = slot.and_then(Option::take)
-        {
-            let _ = done.send(Ok(()));
-        }
-    }
-
-    /// Reports overdue frames. Their slots stay taken, because the adapter still holds them.
-    fn expire(&mut self) {
-        let now = Instant::now();
-        for pending in self.pending.iter_mut().flatten() {
-            if now >= pending.deadline
-                && let Some(done) = pending.done.take()
-            {
-                let _ = done.send(Err(blocked()));
-            }
-        }
-    }
 }
 
 fn blocked() -> CanError {
     CanError::Transmit("the adapter could not send the frame, check the bus".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn add(
+        frames: &mut InFlight,
+        slot: usize,
+        now: Instant,
+    ) -> oneshot::Receiver<Result<(), CanError>> {
+        let (done, outcome) = oneshot::channel();
+        frames.add(slot, done, now);
+        outcome
+    }
+
+    #[test]
+    fn a_lost_frame_is_reported_and_its_slot_reused() {
+        let mut frames = InFlight::default();
+        let start = Instant::now();
+        let mut lost = add(&mut frames, 0, start);
+        let mut early = add(&mut frames, 1, start + TX_TIMEOUT / 2);
+        frames.confirm(1);
+        assert!(matches!(early.try_recv(), Ok(Ok(()))));
+        assert!(lost.try_recv().is_err(), "still waiting");
+
+        frames.expire(start + TX_TIMEOUT);
+        assert!(matches!(lost.try_recv(), Ok(Err(_))));
+        assert_eq!(frames.free(), Some(1), "the adapter may still hold it");
+
+        let _later = add(&mut frames, 1, start + TX_TIMEOUT);
+        frames.confirm(1);
+        assert_eq!(frames.free(), Some(0));
+    }
+
+    #[test]
+    fn a_blocked_bus_is_stuck_until_an_echo_arrives() {
+        let mut frames = InFlight::default();
+        let start = Instant::now();
+        let outcomes: Vec<_> = (0..IN_FLIGHT)
+            .map(|slot| add(&mut frames, slot, start))
+            .collect();
+        assert!(frames.free().is_none() && !frames.stuck());
+        frames.expire(start + TX_TIMEOUT);
+        assert!(frames.free().is_none() && frames.stuck());
+        frames.confirm(3);
+        assert_eq!(frames.free(), Some(3));
+        drop(outcomes);
+    }
 }
