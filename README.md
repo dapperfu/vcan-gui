@@ -9,6 +9,7 @@ Version 0.1.0 supports GS-USB adapters such as CANable, and virtual interfaces. 
 | `vcan-gui` | Window to bind, start, stop and test interfaces |
 | `vcand` | The broker. Started by the other programs when needed, and keeps running after they close |
 | `vcanctl` | The same from the command line, and sending and printing frames |
+| `vcan-gateway` | Access for existing tools such as CANgaroo and SavvyCAN |
 | `vcantest` | Loopback test between two adapters, for benches and CI |
 
 ## Build
@@ -80,7 +81,45 @@ Only frames that arrive through the opposite adapter count. Latency is measured 
 
 ## Other CAN tools
 
-While an interface is started, the broker holds its adapter, so other programs cannot open that adapter directly. Access for CANgaroo and SavvyCAN through the broker is under development in `applications/vcan-gateway`.
+While an interface is started, the broker holds its adapter, so other programs cannot open that adapter directly. `vcan-gateway` gives them access through the broker, without changes to the tools. Keep it running while you use them:
+
+```powershell
+vcan-gateway
+```
+
+If your broker does not use port 29536, add its address to every command, for example `vcan-gateway --broker 127.0.0.1:29600`.
+
+**CANgaroo and other gs_usb tools** see each interface as a USB adapter named `vcan-rs can0`, `vcan-rs vcan0` and so on:
+
+1. Install the [usbip-win2](https://github.com/vadimgrn/usbip-win2) driver once. It is a third-party kernel driver and needs administrator rights.
+2. While the gateway runs, plug in the simulated adapters from a second terminal:
+
+   ```powershell
+   vcan-gateway attach --all
+   ```
+
+   To plug in only some, name them: `vcan-gateway attach can0 vcan0`. `detach` unplugs them.
+3. Open the tool, or let it search for devices again.
+
+**SavvyCAN** can also connect over the network, with no driver:
+
+| Connection type | Address | Interfaces |
+|---|---|---|
+| GVRET | `127.0.0.1` | The first four, as buses 0 to 3 |
+| GVRET | `127.0.0.2`, `127.0.0.3`, … | The next groups of four |
+| socketcand | `127.0.0.1`, port 29537 | One per connection, chosen by name |
+
+Physical interfaces come first, then virtual ones. Restart the gateway after adding or removing interfaces, because that can move an interface to another group.
+
+What to expect:
+
+- **Tools can transmit on real buses**, like any other client.
+- **Start the interface first.** A stopped interface appears in the tool as bus-off.
+- **The bitrate stays as set in the broker.** The gateway logs a warning when a tool asks for another one.
+- **One program per simulated adapter.** Several programs can use the same interface over the network.
+- **Attach again** after a restart of the computer, the gateway or the broker, and after adding interfaces.
+- **CAN FD** frames are skipped for a tool that did not enable CAN FD, and for socketcand.
+- **A fully loaded computer** can delay each frame by about 0.1 s.
 
 ## Write a client
 

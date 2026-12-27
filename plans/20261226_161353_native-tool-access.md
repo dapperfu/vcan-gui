@@ -45,9 +45,14 @@ Read in the tools' sources on 2026-12-26.
 - **Announcements:** sent to loopback only. Nothing listens on or sends to the network.
 - **Broker:** the gateway starts it when it is missing.
 
-## Open points
+## Results
 
-- The device scan of the broker must skip these adapters (serial number prefix `vcan-rs-`). Binding one would connect an interface to itself. That code belongs to the v0.1.0 Build.
+Measured on 2026-12-26 with usbip-win2 0.9.8.1.
+
+- Windows binds WinUSB to all 12 simulated adapters without an INF file.
+- A WinUSB test program sent and received on `vcan0`. A frame and its echo took 0.2 to 0.4 ms (median). At 100% CPU load and normal priority it was about 90 ms, caused by waiting for the CPU.
+- The driver's low-latency receive mode shortened only the slowest transfers in a small sample, so the default mode is used.
+- The broker's device scan skips these adapters since commit 689e17d.
 
 ## TODO
 
@@ -58,4 +63,4 @@ Read in the tools' sources on 2026-12-26.
 - [x] N05 Attach command
 - [ ] N06 Acceptance: SavvyCAN sends and receives
 - [ ] N07 Acceptance: CANgaroo sends and receives
-- [ ] N08 User guide
+- [x] N08 User guide
