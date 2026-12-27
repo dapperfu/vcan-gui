@@ -26,6 +26,10 @@ pub enum Request {
     BroadcastMode,
     Send(CanFrame),
     Echo,
+    /// Not part of socketcand. Answered with the state of the gateway.
+    GatewayStatus,
+    /// Not part of socketcand. Ends the gateway.
+    GatewayStop,
     Unsupported(String),
 }
 
@@ -70,6 +74,8 @@ fn parse(text: &str) -> Request {
         ["rawmode"] => Some(Request::RawMode),
         ["bcmmode"] => Some(Request::BroadcastMode),
         ["echo"] => Some(Request::Echo),
+        ["vcan-rs", "status"] => Some(Request::GatewayStatus),
+        ["vcan-rs", "stop"] => Some(Request::GatewayStop),
         ["send", id, length, data @ ..] => classic(id, length, data).map(Request::Send),
         ["fdsend", id, flags, length, data @ ..] => fd(id, flags, length, data).map(Request::Send),
         _ => None,

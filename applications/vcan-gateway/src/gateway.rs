@@ -9,6 +9,7 @@ use std::{
     sync::{
         Arc, Mutex, PoisonError,
         atomic::{AtomicBool, Ordering},
+        mpsc::{self, RecvTimeoutError},
     },
     thread,
     time::Duration,
@@ -20,6 +21,7 @@ use vcan_compat::ordered;
 use vcan_core::{InterfaceState, host_time_ns};
 
 use crate::{
+    control::Status,
     gvret,
     session::{Event, Skipped, check_bitrate, hang_up, join},
     socketcand, usbip,
@@ -53,8 +55,25 @@ pub fn group_address(group: usize) -> Ipv4Addr {
     Ipv4Addr::from(u32::from(Ipv4Addr::LOCALHOST) + group as u32)
 }
 
-/// Serves tools until the process ends.
+/// What a connection needs to answer the window.
+#[derive(Clone)]
+struct Office {
+    broker: SocketAddr,
+    usbip_port: u16,
+    attached: usbip::Attached,
+    stop: mpsc::Sender<()>,
+}
+
+/// Serves tools until one of them asks the gateway to stop. The caller then ends the process, which closes every connection.
 pub fn run(config: Config) -> io::Result<()> {
+    let (stop, stopped) = mpsc::channel();
+    let attached = usbip::Attached::default();
+    let office = Office {
+        broker: config.broker,
+        usbip_port: config.usbip_port,
+        attached: attached.clone(),
+        stop,
+    };
     let address = SocketAddr::from((Ipv4Addr::LOCALHOST, config.socketcand_port));
     let listener = TcpListener::bind(address).map_err(|error| {
         io::Error::new(
@@ -64,14 +83,13 @@ pub fn run(config: Config) -> io::Result<()> {
     })?;
     info!(%address, "serving socketcand");
     accept(listener, "socketcand", move |stream| {
-        socketcand_client(config.broker, stream)
+        socketcand_client(&office, stream)
     });
 
     let address = SocketAddr::from((Ipv4Addr::LOCALHOST, config.usbip_port));
     match TcpListener::bind(address) {
         Ok(listener) => {
             info!(%address, "serving gs_usb adapters");
-            let attached = usbip::Attached::default();
             accept(listener, "usbip", move |stream| {
                 usbip::client(config.broker, &attached, stream)
             });
@@ -101,7 +119,13 @@ pub fn run(config: Config) -> io::Result<()> {
             }
             Err(_) => {}
         }
-        thread::sleep(REFRESH);
+        match stopped.recv_timeout(REFRESH) {
+            Err(RecvTimeoutError::Timeout) => {}
+            _ => {
+                info!("stopped on request");
+                return Ok(());
+            }
+        }
     }
 }
 
@@ -290,7 +314,7 @@ fn gvret_client(broker: SocketAddr, group: usize, mut stream: TcpStream) -> io::
     Ok(())
 }
 
-fn socketcand_client(broker: SocketAddr, mut stream: TcpStream) -> io::Result<()> {
+fn socketcand_client(office: &Office, mut stream: TcpStream) -> io::Result<()> {
     const TOOL: &str = "socketcand tool";
     stream.set_nodelay(true)?;
     let output = Output::new(&stream)?;
@@ -313,7 +337,7 @@ fn socketcand_client(broker: SocketAddr, mut stream: TcpStream) -> io::Result<()
             let Some(request) = request else { break };
             match request {
                 socketcand::Request::Open(name) if transmitter.is_none() => {
-                    let joined = join(broker, TOOL, std::slice::from_ref(&name), false);
+                    let joined = join(office.broker, TOOL, std::slice::from_ref(&name), false);
                     let (sender, receiver) = match joined {
                         Ok(pair) => pair,
                         Err(error) => {
@@ -357,6 +381,20 @@ fn socketcand_client(broker: SocketAddr, mut stream: TcpStream) -> io::Result<()
                     output.send(socketcand::OK.as_bytes())?;
                 }
                 socketcand::Request::Echo => output.send(socketcand::ECHO.as_bytes())?,
+                socketcand::Request::GatewayStatus => {
+                    let status = Status {
+                        broker: office.broker,
+                        usbip_port: office.usbip_port,
+                        attached: office.attached.names(),
+                    };
+                    output.send(status.encode().as_bytes())?;
+                }
+                socketcand::Request::GatewayStop => {
+                    output.send(socketcand::OK.as_bytes())?;
+                    // Fails only when the gateway is stopping already.
+                    let _ = office.stop.send(());
+                    return Ok(());
+                }
                 socketcand::Request::Send(frame) => match &mut transmitter {
                     Some(transmitter) => {
                         transmitter.send(0, frame)?;

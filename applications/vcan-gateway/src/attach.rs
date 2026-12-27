@@ -11,6 +11,11 @@ use std::{
 const HOST: &str = "127.0.0.1";
 const PROGRAM: &str = "usbip.exe";
 
+/// Whether the usbip-win2 program is installed.
+pub fn is_installed() -> bool {
+    program().is_ok()
+}
+
 /// Finds the program on the search path, then in its default folder.
 fn program() -> io::Result<PathBuf> {
     let path = env::var_os("PATH").unwrap_or_default();
@@ -27,12 +32,23 @@ fn program() -> io::Result<PathBuf> {
         })
 }
 
+/// Keeps a console from flashing up when the caller is a window.
+fn quiet(command: &mut Command) -> &mut Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command
+}
+
 fn run(port: u16, arguments: &[&str]) -> io::Result<String> {
     let Output {
         status,
         stdout,
         stderr,
-    } = Command::new(program()?)
+    } = quiet(&mut Command::new(program()?))
         .args(["-t", &port.to_string()])
         .args(arguments)
         .output()?;

@@ -1,5 +1,8 @@
 //! A real broker with a gateway in front of it, and a broker client to compare with.
 
+// Each test program uses only some of these.
+#![allow(dead_code)]
+
 use std::{
     net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream},
     thread,
@@ -16,13 +19,13 @@ use vcan_gateway::gateway::{Config, run};
 
 pub const WAIT: Duration = Duration::from_secs(5);
 
-fn free_port() -> u16 {
+pub fn free_port() -> u16 {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
     listener.local_addr().unwrap().port()
 }
 
-/// A broker with `vcan0` to `vcan9` and a gateway in front of it.
-pub fn start() -> Config {
+/// A broker with `vcan0` to `vcan9`.
+pub fn start_broker() -> SocketAddr {
     let (address, ready) = std::sync::mpsc::channel();
     thread::spawn(move || {
         tokio::runtime::Runtime::new().unwrap().block_on(async {
@@ -33,8 +36,13 @@ pub fn start() -> Config {
             broker.serve(listener, 1024).await.unwrap();
         });
     });
+    ready.recv().unwrap()
+}
+
+/// A broker with a gateway in front of it.
+pub fn start() -> Config {
     let config = Config {
-        broker: ready.recv().unwrap(),
+        broker: start_broker(),
         gvret_port: free_port(),
         socketcand_port: free_port(),
         usbip_port: free_port(),

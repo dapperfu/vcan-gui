@@ -3,6 +3,7 @@
 
 pub mod adapter;
 pub mod attach;
+pub mod control;
 pub mod gateway;
 pub mod gs_usb;
 pub mod gvret;

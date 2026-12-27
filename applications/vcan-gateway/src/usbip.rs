@@ -56,6 +56,10 @@ struct Claim {
 }
 
 impl Attached {
+    pub fn names(&self) -> Vec<String> {
+        lock(&self.0).iter().cloned().collect()
+    }
+
     fn claim(&self, name: &str) -> Option<Claim> {
         let claimed = lock(&self.0).insert(name.to_owned());
         claimed.then(|| Claim {

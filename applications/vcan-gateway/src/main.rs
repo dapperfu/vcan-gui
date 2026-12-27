@@ -1,15 +1,16 @@
 //! Purpose: The program that makes broker interfaces available to existing CAN tools.
 //! Reference: plans/20261226_161353_native-tool-access.md
 
-use std::{error::Error, io, net::SocketAddr, process::ExitCode};
+use std::{error::Error, io, net::SocketAddr, path::PathBuf, process::ExitCode, sync::Mutex};
 
 use clap::{Args, Parser, Subcommand};
 use tracing::error;
 use tracing_subscriber::EnvFilter;
 use vcan_client::ensure_running;
-use vcan_core::config::BrokerSettings;
+use vcan_core::config::{BrokerSettings, open_log, user_dir};
 use vcan_gateway::{
     attach,
+    control::{self, Ports},
     gateway::{self, Config},
 };
 
@@ -22,18 +23,14 @@ struct Arguments {
     /// Broker address
     #[arg(long, default_value_t = BrokerSettings::default().listen)]
     broker: SocketAddr,
-    /// Port for GVRET. SavvyCAN always uses 23
-    #[arg(long, default_value_t = 23)]
-    gvret_port: u16,
-    /// Port for socketcand
-    #[arg(long, default_value_t = 29537)]
-    socketcand_port: u16,
-    /// Port for USB/IP, which carries the simulated gs_usb adapters
-    #[arg(long, default_value_t = 3240)]
-    usbip_port: u16,
+    #[command(flatten)]
+    ports: Ports,
     /// Do not announce the servers to tools on this computer
     #[arg(long)]
     no_announce: bool,
+    /// Log to a file instead of the console [default file: vcan-gateway.log in the user's vcan-rs directory]
+    #[arg(long)]
+    log_file: Option<Option<PathBuf>>,
     #[command(subcommand)]
     action: Option<Action>,
 }
@@ -44,6 +41,8 @@ enum Action {
     Attach(Selection),
     /// Unplug simulated gs_usb adapters
     Detach(Selection),
+    /// Stop the running gateway
+    Stop,
 }
 
 #[derive(Args)]
@@ -86,12 +85,12 @@ fn for_each(
 }
 
 fn main() -> ExitCode {
-    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
-    tracing_subscriber::fmt()
-        .with_env_filter(filter)
-        .with_writer(std::io::stderr)
-        .init();
-    match run(Arguments::parse()) {
+    let arguments = Arguments::parse();
+    if let Err(error) = start_log(arguments.log_file.as_ref()) {
+        eprintln!("cannot open the log: {error}");
+        return ExitCode::FAILURE;
+    }
+    match run(arguments) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             error!("{error}");
@@ -100,8 +99,25 @@ fn main() -> ExitCode {
     }
 }
 
+fn start_log(file: Option<&Option<PathBuf>>) -> io::Result<()> {
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+    let log = tracing_subscriber::fmt().with_env_filter(filter);
+    match file {
+        Some(path) => {
+            let path = path
+                .clone()
+                .unwrap_or_else(|| user_dir().join("vcan-gateway.log"));
+            let writer = Mutex::new(open_log(&path)?);
+            log.with_ansi(false).with_writer(writer).init();
+        }
+        None => log.with_writer(io::stderr).init(),
+    }
+    Ok(())
+}
+
 fn run(arguments: Arguments) -> Result<(), Box<dyn Error>> {
-    let port = arguments.usbip_port;
+    let ports = arguments.ports;
+    let port = ports.usbip_port;
     match arguments.action {
         Some(Action::Attach(selection)) => {
             return for_each(selection, arguments.broker, "attached", |name| {
@@ -113,13 +129,14 @@ fn run(arguments: Arguments) -> Result<(), Box<dyn Error>> {
                 attach::detach(port, name)
             });
         }
+        Some(Action::Stop) => return Ok(control::stop(ports.socketcand_port)?),
         None => {}
     }
     ensure_running(arguments.broker, None)?;
     gateway::run(Config {
         broker: arguments.broker,
-        gvret_port: arguments.gvret_port,
-        socketcand_port: arguments.socketcand_port,
+        gvret_port: ports.gvret_port,
+        socketcand_port: ports.socketcand_port,
         usbip_port: port,
         announce: !arguments.no_announce,
     })?;
