@@ -77,18 +77,21 @@ pub fn attach(port: u16, interface: &str) -> io::Result<()> {
 /// Unplugs the adapter of one interface, if it is plugged in.
 pub fn detach(port: u16, interface: &str) -> io::Result<()> {
     match find(port, interface)? {
-        Some(hub_port) => run(port, &["detach", "-p", &hub_port]).map(|_| ()),
+        Some(hub_port) => run(port, &["detach", "-p", &hub_port.to_string()]).map(|_| ()),
         None => Ok(()),
     }
 }
 
-fn find(port: u16, interface: &str) -> io::Result<Option<String>> {
+fn find(port: u16, interface: &str) -> io::Result<Option<u8>> {
     let list = run(port, &["port"])?;
-    Ok(hub_port(&list, port, interface).map(str::to_owned))
+    Ok(hub_port(&list, port, interface))
 }
 
 /// Finds the hub port of an adapter in the output of `usbip port`.
-fn hub_port<'a>(list: &'a str, port: u16, interface: &str) -> Option<&'a str> {
+///
+/// It is a number because usbip prints `08` but refuses to read it back as
+/// anything but octal.
+fn hub_port(list: &str, port: u16, interface: &str) -> Option<u8> {
     let url = format!("-> usbip://{HOST}:{port}/{interface}");
     let mut current = None;
     for line in list.lines().map(str::trim) {
@@ -96,7 +99,7 @@ fn hub_port<'a>(list: &'a str, port: u16, interface: &str) -> Option<&'a str> {
             .strip_prefix("Port ")
             .and_then(|rest| rest.split_once(':'))
         {
-            current = Some(number);
+            current = number.parse().ok();
         } else if line == url {
             return current;
         }
@@ -111,7 +114,7 @@ mod tests {
     /// Follows the format in usbip-win2's `port.cpp`.
     const LIST: &str = "Imported USB devices\r
 ====================\r
-Port 01: device in use at Full Speed(12Mbps)\r
+Port 08: device in use at Full Speed(12Mbps)\r
          Generic : candleLight (1209:2323)\r
            -> usbip://127.0.0.1:3240/vcan10\r
            -> remote bus/dev: 001/011\r
@@ -123,8 +126,8 @@ Port 02: device in use at Full Speed(12Mbps)\r
 
     #[test]
     fn hub_port_belongs_to_the_exact_interface() {
-        assert_eq!(hub_port(LIST, 3240, "vcan1"), Some("02"));
-        assert_eq!(hub_port(LIST, 3240, "vcan10"), Some("01"));
+        assert_eq!(hub_port(LIST, 3240, "vcan1"), Some(2));
+        assert_eq!(hub_port(LIST, 3240, "vcan10"), Some(8));
         assert_eq!(hub_port(LIST, 3240, "vcan"), None);
         assert_eq!(hub_port(LIST, 3241, "vcan1"), None);
     }
