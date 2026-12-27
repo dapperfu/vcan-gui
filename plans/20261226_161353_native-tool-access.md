@@ -45,6 +45,14 @@ Read in the tools' sources on 2026-12-26.
 - **Announcements:** sent to loopback only. Nothing listens on or sends to the network.
 - **Broker:** the gateway starts it when it is missing.
 
+## Control from the window
+
+- **`CAN tools` tab:** starts and stops the gateway, and plugs in or unplugs each simulated adapter or all of them.
+- **Configuration:** the window opens any configuration file, takes the broker address from it, and remembers the choice. Command-line options still take precedence.
+- **Gateway control:** two extra commands on the socketcand port, `< vcan-rs status >` and `< vcan-rs stop >`. That port is the one the gateway cannot run without. Web pages cannot reach them, because text outside `<...>` ends the connection.
+- **Lifetime:** the gateway outlives the window, like the broker, and runs at high priority for the same reason.
+- **`make build`:** builds in release mode and copies every program to `build/`.
+
 ## Results
 
 Measured on 2026-12-26 with usbip-win2 0.9.8.1.
@@ -68,3 +76,8 @@ Measured on 2026-12-26 with usbip-win2 0.9.8.1.
 - [ ] N06 Acceptance: SavvyCAN sends and receives
 - [ ] N07 Acceptance: CANgaroo sends and receives
 - [x] N08 User guide
+- [ ] N09 `make build` puts the release programs in `build/`
+- [ ] N10 Gateway reports its state and stops on request
+- [ ] N11 Start the gateway in the background, with a log file
+- [ ] N12 Control the gateway, the adapters and the configuration from the window
+- [ ] N13 Guide for the window and `make build`
