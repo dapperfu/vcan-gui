@@ -527,6 +527,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "vcan-diagnostics"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+ "tokio",
+ "vcan-broker",
+ "vcan-client",
+ "vcan-core",
+ "vcan-protocol",
+]
+
+[[package]]
 name = "vcan-gs-usb"
 version = "0.1.0"
 dependencies = [

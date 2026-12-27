@@ -1,0 +1,22 @@
+[package]
+name = "vcan-diagnostics"
+description = "Loopback testing of CAN adapter pairs through the vcan-rs broker"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+vcan-client.workspace = true
+vcan-core.workspace = true
+vcan-protocol.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+vcan-broker.workspace = true
+
+[lints]
+workspace = true
