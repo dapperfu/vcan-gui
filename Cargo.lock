@@ -751,6 +751,12 @@ dependencies = [
 name = "vcan-gateway"
 version = "0.1.0"
 dependencies = [
+ "clap",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "vcan-broker",
+ "vcan-client",
  "vcan-compat",
  "vcan-core",
 ]

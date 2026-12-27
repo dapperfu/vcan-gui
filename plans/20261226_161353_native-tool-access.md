@@ -53,7 +53,7 @@ Read in the tools' sources on 2026-12-26.
 
 - [x] N01 Save this plan
 - [x] N02 GVRET and socketcand codecs
-- [ ] N03 Gateway server with end-to-end tests
+- [x] N03 Gateway server with end-to-end tests
 - [ ] N04 Simulated gs_usb adapters over USB/IP
 - [ ] N05 Attach command
 - [ ] N06 Acceptance: SavvyCAN sends and receives

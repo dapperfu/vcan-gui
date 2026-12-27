@@ -7,8 +7,16 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-vcan-core.workspace = true
+clap.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+vcan-client.workspace = true
 vcan-compat = { path = "../../crates/vcan-compat" }
+vcan-core.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+vcan-broker.workspace = true
 
 [lints]
 workspace = true
