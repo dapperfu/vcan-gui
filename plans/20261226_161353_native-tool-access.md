@@ -51,6 +51,8 @@ Read in the tools' sources on 2026-12-26.
 - **Configuration:** the window opens any configuration file, takes the broker address from it, and remembers the choice. Command-line options still take precedence.
 - **Gateway control:** two extra commands on the socketcand port, `< vcan-rs status >` and `< vcan-rs stop >`. That port is the one the gateway cannot run without. Web pages cannot reach them, because text outside `<...>` ends the connection.
 - **Lifetime:** the gateway outlives the window, like the broker, and runs at high priority for the same reason.
+- **socketcand for every interface:** the gateway starts when the window starts the broker or opens a configuration. Every physical and virtual interface is then available by name, also those added later. A gateway that the user stops stays stopped until then.
+- **Copy socketcand:** a button in each row of the dashboard copies `vcan0@vcan-rs (can://127.0.0.1:29537)`. SavvyCAN builds this text from an announcement, and its connection dialog accepts it in an editable field. Its parser drops the last character, so the bracket is needed. The button is off while no gateway serves this broker.
 - **`make build`:** builds in release mode and copies every program to `build/`.
 
 ## Results
@@ -87,3 +89,6 @@ Measured on 2026-12-26 with usbip-win2 0.9.8.1.
 - [x] N15 Minimise the window to the tray, with a menu to open and exit
 - [x] N16 Active channels and their frame rates when the mouse is over the tray icon
 - [x] N17 Guide for the tray icon
+- [ ] N18 Start the gateway together with the broker
+- [ ] N19 Copy the socketcand connection of an interface
+- [ ] N20 Guide for the socketcand connections
