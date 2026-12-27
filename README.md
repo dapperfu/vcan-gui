@@ -111,6 +111,17 @@ If your broker does not use port 29536, add its address to every command, for ex
 
 Physical interfaces come first, then virtual ones. Restart the gateway after adding or removing interfaces, because that can move an interface to another group.
 
+**python-can** works best over socketcand, which needs no driver:
+
+```python
+bus = can.Bus(interface="socketcand", channel="vcan0", host="127.0.0.1", port=29537)
+```
+
+Its `gs_usb` interface needs care on Windows:
+
+- Wait for frames with `recv(None)` only. With usbip-win2 0.9.8.1, a read that times out returns junk, and later frames are damaged. `can.Notifier` and `recv(timeout)` are affected.
+- Every simulated adapter has USB address 0, so `bus` and `address` always select the first one, which can be a real bus. Select by `channel=<position>`, then check that `bus.gs_usb.serial_number` is `vcan-rs-<interface>` before sending.
+
 What to expect:
 
 - **Tools can transmit on real buses**, like any other client.
