@@ -4,6 +4,10 @@ vcan-rs brings shared, named CAN interfaces to Windows, much like `can0` and `vc
 
 Version 0.1.0 supports GS-USB adapters such as CANable, and virtual interfaces. Linux is planned but not supported yet.
 
+![The dashboard of Virtual CAN Manager with two physical and two virtual interfaces](docs/screenshots/dashboard.png)
+
+*The screenshots show a demo with simulated adapters.*
+
 **Contents:** [Why](#why-vcan-rs) · [How it works](#how-it-works) · [Build](#build) · [Installer](#windows-installer) · [Prepare an adapter](#prepare-an-adapter) · [First use](#first-use) · [Examples](#examples) · [Use existing tools](#how-existing-tools-see-the-interfaces) · [Tray icon](#tray-icon) · [Loopback test](#loopback-test) · [Good to know](#good-to-know) · [Write a client](#write-a-client)
 
 ## Why vcan-rs
@@ -99,6 +103,8 @@ vcanctl send can0 123#DEADBEEF
 ```
 
 `vcan0` and `vcan1` exist from the start and need no hardware. To add more, choose **Add virtual interface…** in the window, or run `vcanctl add-virtual vcan 2 5` for `vcan2` to `vcan5`. They are saved in the configuration.
+
+![The dialog that adds virtual interfaces](docs/screenshots/add-virtual-interface.png)
 
 Settings are stored in `%APPDATA%\vcan-rs\config.toml`, and the log is beside it in `vcand.log`. To use another configuration file, choose **Configuration > Open…** in the window, which remembers it.
 
@@ -200,6 +206,8 @@ What a tool does **not** find:
 ### Start the gateway
 
 The window starts the gateway together with the broker. To stop it or start it again, open **CAN tools**. It keeps running after the window closes, and logs to `%APPDATA%\vcan-rs\vcan-gateway.log`.
+
+![The CAN tools tab, with the gateway running and a list of simulated USB adapters](docs/screenshots/can-tools.png)
 
 From the command line, start it and keep it running:
 
@@ -307,6 +315,8 @@ vcantest loopback --bidirectional --report results.json
 The exit code is 0 when the test passed, 1 when it failed and 2 when it could not run. Reports are written as JSON, CSV or JUnit XML, depending on the file extension.
 
 Only frames that arrive through the opposite adapter count. Latency is measured by the computer and includes both USB transfers.
+
+![A passed loopback test between can0 and can1](docs/screenshots/loopback-test.png)
 
 ## Good to know
 
