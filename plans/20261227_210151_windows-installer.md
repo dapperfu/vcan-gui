@@ -26,6 +26,6 @@ The user set 1 and 2. The other answers follow the installer of `xcp-tools-rs`, 
 ## TODO
 
 - [x] W01 Save this plan
-- [ ] W02 `make win` builds the installer
+- [x] W02 `make win` builds the installer
 - [ ] W03 Test install, upgrade while running, and removal beside other files
 - [ ] W04 Guide for the installer

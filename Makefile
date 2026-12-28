@@ -13,3 +13,8 @@ build:
 	cargo build --release --locked
 	mkdir -p build
 	cp $(addprefix $(OUTPUT)/,$(PROGRAMS)) build/
+
+# Reference: plans/20261227_210151_windows-installer.md
+.PHONY: win
+win:
+	sh packaging/win.sh
