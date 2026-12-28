@@ -18,3 +18,9 @@ build:
 .PHONY: win
 win:
 	sh packaging/win.sh
+
+# Purpose: Build docs/index.html from README.md.
+PYTHON ?= python
+.PHONY: docs
+docs:
+	$(PYTHON) packaging/docs/build.py

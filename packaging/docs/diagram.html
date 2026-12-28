@@ -1,0 +1,28 @@
+<!-- Drawn by hand from this chart in README.md. When the chart changes, redraw the picture and update this copy.
+flowchart LR
+    savvy[SavvyCAN] -->|GVRET or socketcand| gateway
+    python[python-can] -->|socketcand| gateway
+    cangaroo[CANgaroo] -->|simulated USB adapter| gateway
+    gateway[vcan-gateway] --> broker
+    own[vcan-gui, vcanctl, your client] -->|TCP 29536| broker
+    broker[vcand, the broker] --> can0[can0: CANable on USB]
+    broker --> vcan0[vcan0: virtual bus]
+-->
+<div class="diagram" tabindex="0"><svg viewBox="0 0 960 304" role="img" aria-label="SavvyCAN, python-can and CANgaroo connect to vcan-gateway. The gateway, vcan-gui, vcanctl and your own client connect to the broker, vcand. The broker owns can0, a CANable on USB, and vcan0, a virtual bus."><defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0l8 4-8 4z" style="fill:var(--mute);stroke:none"/></marker></defs><path marker-end="url(#arrow)" d="M130 35C270 35 260 92 344 92"/>
+<path marker-end="url(#arrow)" d="M130 110H344"/>
+<path marker-end="url(#arrow)" d="M130 185C270 185 260 128 344 128"/>
+<path marker-end="url(#arrow)" d="M490 110H584"/>
+<path marker-end="url(#arrow)" d="M490 265C550 265 520 135 584 135"/>
+<path marker-end="url(#arrow)" d="M740 95C780 95 770 60 814 60"/>
+<path marker-end="url(#arrow)" d="M740 125C780 125 770 160 814 160"/>
+<rect x="10" y="12" width="120" height="46" rx="8"/><text x="70.0" y="40.0">SavvyCAN</text>
+<rect x="10" y="87" width="120" height="46" rx="8"/><text x="70.0" y="115.0">python-can</text>
+<rect x="10" y="162" width="120" height="46" rx="8"/><text x="70.0" y="190.0">CANgaroo</text>
+<rect class=b x="350" y="72" width="140" height="76" rx="8"/><text class="w" x="420.0" y="107.0">vcan-gateway</text><text class="s" x="420.0" y="126.0">for existing tools</text>
+<rect class=b x="590" y="72" width="150" height="76" rx="8"/><text class="w" x="665.0" y="107.0">vcand</text><text class="s" x="665.0" y="126.0">the broker</text>
+<rect class=g x="820" y="30" width="130" height="60" rx="8"/><text class="w" x="885.0" y="57.0">can0</text><text class="s" x="885.0" y="76.0">CANable on USB</text>
+<rect class=g x="820" y="130" width="130" height="60" rx="8"/><text class="w" x="885.0" y="157.0">vcan0</text><text class="s" x="885.0" y="176.0">virtual bus</text>
+<rect x="130" y="238" width="360" height="54" rx="8"/><text x="310.0" y="262.0">vcan-gui, vcanctl, your client</text><text class="s" x="310.0" y="281.0">TCP port 29536</text>
+<text class="s" x="142" y="28" style="text-anchor:start">GVRET or socketcand</text>
+<text class="s" x="142" y="102" style="text-anchor:start">socketcand</text>
+<text class="s" x="142" y="205" style="text-anchor:start">simulated USB adapter</text></svg></div>

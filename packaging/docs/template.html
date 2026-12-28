@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<!-- Generated from README.md by `make docs`. Edit README.md or packaging/docs/template.html instead. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>vcan-rs user guide</title>
+<meta name="description" content="Shared, named CAN interfaces for Windows. Guide to installing vcan-rs and connecting SavvyCAN, CANgaroo and python-can.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230b4f9c'/%3E%3Cpath d='M0 10h16v3a3 3 0 0 1-3 3H3a3 3 0 0 1-3-3z' fill='%231f8a43'/%3E%3Cpath d='M1 13h3.5l1-1.4h5l1 1.4H15M4.5 13l1 1.4h5l1-1.4' fill='none' stroke='%23fff'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1520);--soft:light-dark(#f3f6fa,#151f2e);--ink:light-dark(#17212e,#e4eaf2);--mute:light-dark(#51606f,#a0afc0);--line:light-dark(#d8e0e9,#2a394c);--link:light-dark(#0b4f9c,#7db8f5);--blue:#0b4f9c;--navy:#07305f;--green:#1f8a43;--mint:light-dark(#e6f4ea,#143222);--code:#0f1b2a}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:80px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;overflow-wrap:break-word}
+a{color:var(--link)}
+:focus-visible{outline:3px solid #4da3ff;outline-offset:2px;border-radius:4px}
+img{max-width:100%;height:auto;display:block}
+.skip{position:absolute;left:-999px;z-index:9;background:#fff;color:#000;padding:10px}.skip:focus{left:8px;top:8px}
+.wrap{max-width:1240px;margin:auto;padding-inline:max(20px,3vw)}
+
+nav.top{position:sticky;top:0;z-index:5;background:var(--navy);color:#fff}
+nav.top .wrap{display:flex;align-items:center;gap:24px;min-height:60px}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;font-weight:650;font-size:18px;text-decoration:none;margin-right:auto;white-space:nowrap}
+.brand svg{width:30px;height:30px}
+.links{display:flex;gap:2px}
+.links a{color:#d5e4f5;text-decoration:none;padding:10px 12px;border-radius:6px;white-space:nowrap;font-size:15px}
+.links a:hover{background:#ffffff1f;color:#fff}.links a[aria-current]{color:#fff;box-shadow:inset 0 -3px #5fce86;border-radius:0}
+.menu{display:none;font:inherit;color:#fff;background:none;border:1px solid #ffffff66;border-radius:6px;min-height:44px;padding:0 16px}
+
+header{background:linear-gradient(var(--navy),var(--blue));color:#fff;padding-block:clamp(36px,5vw,72px)}
+header .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,4vw,56px);align-items:center}
+h1{font-size:clamp(34px,4.4vw,52px);line-height:1.08;margin:0 0 18px;letter-spacing:-.015em;text-wrap:balance}
+header p{font-size:18px;color:#dbe8f7;margin:0 0 16px}header p.small{font-size:15px;color:#c3d7ee}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+.cta a{padding:11px 20px;border-radius:7px;text-decoration:none;font-weight:600;color:#fff;border:1px solid #ffffff80}
+.cta a:first-child{background:#fff;color:var(--navy);border-color:#fff}
+header code{background:#ffffff24;border-color:#ffffff40;color:#fff}
+header figure{margin:0}
+header img{border-radius:9px;box-shadow:0 18px 48px #0006}
+header figcaption{font-size:14px;color:#c3d7ee;margin-top:12px}
+
+.page{display:grid;grid-template-columns:220px minmax(0,1fr);gap:56px;padding-block:44px 72px}
+aside{position:sticky;top:84px;align-self:start;max-height:calc(100vh - 100px);overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;font-size:14.5px}
+aside b{display:block;padding:0 12px 8px}
+aside a{display:block;padding:5px 12px;color:var(--mute);text-decoration:none;border-left:2px solid var(--line)}
+aside a:hover{color:var(--ink)}aside a[aria-current]{color:var(--link);border-color:var(--link);font-weight:600}
+aside a.sub{padding-left:26px;font-size:14px}
+main{max-width:900px}
+main p,main li{max-width:74ch}
+h2{font-size:29px;line-height:1.2;margin:60px 0 16px;padding-top:28px;border-top:1px solid var(--line)}
+h2:first-child{margin-top:0;padding-top:0;border:0}
+h3{font-size:20px;margin:36px 0 10px}
+li{margin-block:7px}ul,ol{padding-left:24px}
+code{font:.9em/1.5 "Cascadia Mono",Consolas,ui-monospace,Menlo,monospace;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+.code{position:relative;margin:16px 0;background:var(--code);border-radius:8px}
+pre{margin:0;padding:16px 84px 16px 18px;overflow-x:auto;color:#e2ebf6}
+pre code{background:none;border:0;padding:0;font-size:14px;color:inherit}
+.copy{position:absolute;right:8px;top:8px;font:600 13px "Segoe UI",system-ui,sans-serif;color:#dbe8f7;background:#24364d;border:0;border-radius:5px;min-height:34px;padding:0 12px;cursor:pointer}.copy:hover{background:#33496a}
+.table{overflow-x:auto;margin:18px 0;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:11px 16px;border-top:1px solid var(--line)}
+thead th{background:var(--soft);border-top:0}thead:has(th:empty:last-child){background:var(--soft)}
+td code{white-space:nowrap}
+.compare td:last-child{background:var(--mint)}
+main figure{margin:24px 0}main figure img{border:1px solid var(--line);border-radius:8px}
+main figcaption{font-size:14px;color:var(--mute);margin-top:8px}
+.diagram{overflow-x:auto;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:14px;margin:20px 0}
+.diagram svg{display:block;width:100%;min-width:720px}
+.diagram text{font:600 15px "Segoe UI",system-ui,sans-serif;fill:var(--ink);text-anchor:middle}
+.diagram .s{font-weight:400;font-size:13px;fill:var(--mute)}.diagram .w,.diagram .w+.s{fill:#fff}
+.diagram rect{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
+.diagram .b{fill:var(--blue);stroke:none}.diagram .g{fill:var(--green);stroke:none}
+.diagram path{fill:none;stroke:var(--mute);stroke-width:1.75}
+footer{background:var(--navy);color:#dbe8f7;padding-block:28px;font-size:15px}
+
+@media(max-width:1000px){
+ .page{grid-template-columns:minmax(0,1fr)}aside{display:none}
+ header .wrap{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:860px){
+ .js .menu{display:block}
+ nav.top .wrap{flex-wrap:wrap;gap:0 16px;padding-block:8px}
+ .links{width:100%;flex-direction:column}.js .links:not(.open){display:none}
+ .links a{padding-block:12px}.links a[aria-current]{box-shadow:inset 3px 0 #5fce86}
+}
+@media(max-width:600px){th,td{padding:9px 11px;min-width:120px}table{font-size:14px}h2{font-size:25px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{nav.top,aside,.copy,.cta{display:none}.page{display:block}}
+</style>
+</head>
+<body>
+<a class="skip" href="#guide">Skip to the guide</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+<a class="brand" href="#top"><svg viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3" fill="#0b4f9c"/><path d="M0 10h16v3a3 3 0 0 1-3 3H3a3 3 0 0 1-3-3z" fill="#1f8a43"/><path d="M4.6 2.6H1.9v5h2.7M6.6 8.1V2.6h2.8v5.5M6.6 5.6h2.8M11.5 8.1V2.6l2.8 5v-5M1 13h3.5l1-1.4h5l1 1.4H15M4.5 13l1 1.4h5l1-1.4" fill="none" stroke="#fff"/></svg>vcan-rs</a>
+<button class="menu" type="button" aria-expanded="false" aria-controls="links">Menu</button>
+<div class="links" id="links">
+<a href="#why-vcan-rs">Why</a><a href="#how-it-works">How it works</a><a href="#build">Install</a><a href="#first-use">First use</a><a href="#examples">Examples</a><a href="#how-existing-tools-see-the-interfaces">CAN tools</a><a href="#loopback-test">Testing</a><a href="#good-to-know">Reference</a>
+</div></div></nav>
+<header id="top"><div class="wrap">
+<div><h1>Shared CAN interfaces for Windows</h1>
+@@INTRO@@
+<div class="cta"><a href="#first-use">Get started</a><a href="#how-existing-tools-see-the-interfaces">Connect your CAN tool</a></div></div>
+<figure>@@HERO@@</figure>
+</div></header>
+<div class="wrap page">
+<aside aria-label="On this page"><b>On this page</b>@@TOC@@</aside>
+<main id="guide">
+@@BODY@@
+</main></div>
+<footer><div class="wrap">vcan-rs @@VERSION@@. Licensed under MIT or Apache-2.0, at your choice.</div></footer>
+<script>
+{
+const root=document.documentElement,menu=document.querySelector('.menu'),links=document.getElementById('links');
+root.classList.add('js');
+const open=on=>{links.classList.toggle('open',on);menu.setAttribute('aria-expanded',on)};
+menu.onclick=()=>open(!links.classList.contains('open'));
+links.onclick=event=>{if(event.target.closest('a'))open(false)};
+for(const block of document.querySelectorAll('.code')){
+ const button=document.createElement('button');button.type='button';button.className='copy';button.textContent='Copy';
+ button.onclick=async()=>{
+  try{await navigator.clipboard.writeText(block.querySelector('code').textContent.trimEnd());button.textContent='Copied'}
+  catch{button.textContent='Failed'}
+  setTimeout(()=>button.textContent='Copy',1500)};
+ block.append(button);
+}
+const heads=[...document.querySelectorAll('main h2,main h3')];
+const mark=()=>{
+ let at=-1;heads.forEach((head,index)=>{if(head.getBoundingClientRect().top<140)at=index});
+ if(innerHeight+scrollY>=root.scrollHeight-4)at=heads.length-1;
+ for(const list of [links,document.querySelector('aside')]){
+  const items=[...list.querySelectorAll('a')];let current=null;
+  for(let index=at;index>=0&&!current;index--)current=items.find(item=>item.hash==='#'+heads[index].id);
+  for(const item of items)item===current?item.setAttribute('aria-current','true'):item.removeAttribute('aria-current');
+ }};
+let queued=false;
+addEventListener('scroll',()=>{if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;mark()})}},{passive:true});
+mark();
+}
+</script>
+</body>
+</html>
