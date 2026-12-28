@@ -57,6 +57,8 @@ This puts all programs in `build`. Keep them in one folder, because they look fo
 
 `make` must be GNU make with a Unix shell, for example from [MSYS2](https://www.msys2.org), whose `usr\bin` folder must be on the search path. Without it, run `cargo build --release` and use the programs in `target\release`.
 
+After changing this guide, run `make docs`. It rebuilds the web version, `docs/index.html`, and needs Python 3.10 or newer. If Python has another name on your computer, use for example `make docs PYTHON=python3`.
+
 ## Windows installer
 
 ```powershell

@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Generated from README.md by `make docs`. Edit README.md or packaging/docs/template.html instead. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -98,7 +99,7 @@ footer{background:var(--navy);color:#dbe8f7;padding-block:28px;font-size:15px}
 <header id="top"><div class="wrap">
 <div><h1>Shared CAN interfaces for Windows</h1>
 <p>vcan-rs brings shared, named CAN interfaces to Windows, much like <code>can0</code> and <code>vcan0</code> on Linux. A background program, the broker, owns your CAN adapters and shares them, together with virtual CAN buses, between any number of programs. Existing tools connect through protocols they already support. Interfaces keep their names when adapters are unplugged or the computer restarts.</p>
-<p class=small>Version 0.1.0 supports GS-USB adapters such as CANable, and virtual interfaces. Linux is planned but not supported yet.</p>
+<p class="small">Version 0.1.0 supports GS-USB adapters such as CANable, and virtual interfaces. Linux is planned but not supported yet.</p>
 <div class="cta"><a href="#first-use">Get started</a><a href="#how-existing-tools-see-the-interfaces">Connect your CAN tool</a></div></div>
 <figure><img src="screenshots/dashboard.png" width="1840" height="875" alt="The dashboard of Virtual CAN Manager with two physical and two virtual interfaces"><figcaption>The screenshots show a demo with simulated adapters.</figcaption></figure>
 </div></header>
@@ -110,17 +111,17 @@ footer{background:var(--navy);color:#dbe8f7;padding-block:28px;font-size:15px}
 <a href="#prepare-an-adapter">Prepare an adapter</a>
 <a href="#first-use">First use</a>
 <a href="#examples">Examples</a>
-<a href="#try-it-without-hardware" class=sub>Try it without hardware</a>
-<a href="#watch-a-bus-while-a-script-sends-on-it" class=sub>Watch a bus while a script sends on it</a>
-<a href="#send-and-receive-from-python" class=sub>Send and receive from Python</a>
-<a href="#test-in-ci-without-adapters" class=sub>Test in CI without adapters</a>
+<a href="#try-it-without-hardware" class="sub">Try it without hardware</a>
+<a href="#watch-a-bus-while-a-script-sends-on-it" class="sub">Watch a bus while a script sends on it</a>
+<a href="#send-and-receive-from-python" class="sub">Send and receive from Python</a>
+<a href="#test-in-ci-without-adapters" class="sub">Test in CI without adapters</a>
 <a href="#how-existing-tools-see-the-interfaces">How existing tools see the interfaces</a>
-<a href="#start-the-gateway" class=sub>Start the gateway</a>
-<a href="#savvycan" class=sub>SavvyCAN</a>
-<a href="#cangaroo-and-other-gs_usb-tools" class=sub>CANgaroo and other gs_usb tools</a>
-<a href="#python-can" class=sub>python-can</a>
-<a href="#your-own-socketcand-client" class=sub>Your own socketcand client</a>
-<a href="#what-to-expect" class=sub>What to expect</a>
+<a href="#start-the-gateway" class="sub">Start the gateway</a>
+<a href="#savvycan" class="sub">SavvyCAN</a>
+<a href="#cangaroo-and-other-gs_usb-tools" class="sub">CANgaroo and other gs_usb tools</a>
+<a href="#python-can" class="sub">python-can</a>
+<a href="#your-own-socketcand-client" class="sub">Your own socketcand client</a>
+<a href="#what-to-expect" class="sub">What to expect</a>
 <a href="#tray-icon">Tray icon</a>
 <a href="#loopback-test">Loopback test</a>
 <a href="#good-to-know">Good to know</a>
@@ -167,11 +168,13 @@ footer{background:var(--navy);color:#dbe8f7;padding-block:28px;font-size:15px}
 </code></pre></div>
 <p>This puts all programs in <code>build</code>. Keep them in one folder, because they look for each other there. Stop programs that run from <code>build</code> before you build again, because Windows locks them.</p>
 <p><code>make</code> must be GNU make with a Unix shell, for example from <a href="https://www.msys2.org">MSYS2</a>, whose <code>usr\bin</code> folder must be on the search path. Without it, run <code>cargo build --release</code> and use the programs in <code>target\release</code>.</p>
+<p>After changing this guide, run <code>make docs</code>. It rebuilds the web version, <code>docs/index.html</code>, and needs Python 3.10 or newer. If Python has another name on your computer, use for example <code>make docs PYTHON=python3</code>.</p>
 <h2 id="windows-installer">Windows installer</h2>
 <div class="code"><pre tabindex="0"><code>make win
 </code></pre></div>
 <p>This builds <code>build\win\vcan-rs-&lt;tag&gt;_&lt;date&gt;&lt;time&gt;[+dirty]-setup.exe</code>, one file with all programs, this guide and the licences. Besides the tools above, it needs NSIS: <code>pacman -S mingw-w64-ucrt-x86_64-nsis</code>, with MSYS2's <code>ucrt64\bin</code> folder on the search path. The first build takes several minutes.</p>
-<ul><li><strong>Folder:</strong> the installer proposes <code>C:\e200-toolchain</code>. Programs go to <code>bin</code>, beside the toolchain, and the rest to <code>share\vcan-rs</code>.</li>
+<ul>
+<li><strong>Folder:</strong> the installer proposes <code>C:\e200-toolchain</code>. Programs go to <code>bin</code>, beside the toolchain, and the rest to <code>share\vcan-rs</code>.</li>
 <li><strong>Start:</strong> open <strong>Virtual CAN Manager</strong> in the Start menu. The search path is not changed, so type the full path for the command-line programs, for example <code>C:\e200-toolchain\bin\vcanctl status</code>.</li>
 <li><strong>Requirements:</strong> 64-bit Windows. No administrator rights and no Visual C++ runtime are needed. The drivers for <a href="#prepare-an-adapter">USB adapters</a> and for <a href="#cangaroo-and-other-gs_usb-tools">CANgaroo</a> are not included.</li>
 <li><strong>Upgrade or uninstall:</strong> first exit the window from its tray icon, then run <code>vcan-gateway stop</code> and <code>vcanctl down</code>. The installer changes nothing while the programs run. Uninstalling removes only the vcan files, and keeps your settings.</li>
@@ -180,7 +183,8 @@ footer{background:var(--navy);color:#dbe8f7;padding-block:28px;font-size:15px}
 </ul>
 <h2 id="prepare-an-adapter">Prepare an adapter</h2>
 <p>Windows needs the WinUSB driver for each adapter:</p>
-<ol><li>Install the driver with <a href="https://zadig.akeo.ie">Zadig</a>. Choose <strong>Options &gt; List All Devices</strong>, then the adapter's <strong>Interface 0</strong>, then <strong>WinUSB</strong>.</li>
+<ol>
+<li>Install the driver with <a href="https://zadig.akeo.ie">Zadig</a>. Choose <strong>Options &gt; List All Devices</strong>, then the adapter's <strong>Interface 0</strong>, then <strong>WinUSB</strong>.</li>
 <li>Leave the firmware upgrade interface (Interface 1) alone.</li>
 <li>Repeat for every adapter.</li>
 </ol>
@@ -254,7 +258,8 @@ vcantest loopback --interface-a sim0 --interface-b sim1 --count 100 --bidirectio
 <tr><td>CANape and other Vector tools</td><td></td><td>Not yet. A link to Vector's virtual channels is in progress</td></tr>
 </tbody></table></div>
 <p>What a tool does <strong>not</strong> find:</p>
-<ul><li><strong>SocketCAN sockets.</strong> Windows has none, and vcan-rs does not add them. A program that opens a Linux <code>AF_CAN</code> socket, such as <code>candump</code>, needs <code>vcanctl</code> or socketcand instead.</li>
+<ul>
+<li><strong>SocketCAN sockets.</strong> Windows has none, and vcan-rs does not add them. A program that opens a Linux <code>AF_CAN</code> socket, such as <code>candump</code>, needs <code>vcanctl</code> or socketcand instead.</li>
 <li><strong>A serial (COM) port, or a PEAK, Kvaser or Vector device.</strong> Tools that support only those cannot connect.</li>
 <li><strong>The real adapter, while its interface is started.</strong> The broker holds it, so opening it directly fails. Choose the <code>vcan-rs …</code> adapter or a network connection.</li>
 </ul>
@@ -274,13 +279,15 @@ vcantest loopback --interface-a sim0 --interface-b sim1 --count 100 --bidirectio
 </tbody></table></div>
 <p>For GVRET, physical interfaces come first, then virtual ones. With <code>can0</code>, <code>can1</code>, <code>vcan0</code>, <code>vcan1</code> and <code>vcan2</code>, bus 2 at <code>127.0.0.1</code> is <code>vcan0</code>, and bus 0 at <code>127.0.0.2</code> is <code>vcan2</code>. Restart the gateway after adding or removing interfaces, because that can move an interface to another group.</p>
 <p>socketcand offers every bound adapter and every virtual interface, also those added while the gateway runs. To connect:</p>
-<ol><li>Choose <strong>Copy socketcand</strong> beside the interface on the <strong>Dashboard</strong>. This copies, for example, <code>vcan0@vcan-rs (can://127.0.0.1:29537)</code>.</li>
+<ol>
+<li>Choose <strong>Copy socketcand</strong> beside the interface on the <strong>Dashboard</strong>. This copies, for example, <code>vcan0@vcan-rs (can://127.0.0.1:29537)</code>.</li>
 <li>In SavvyCAN's new connection window, choose <strong>socketcand</strong> and paste it as the bus. Keep the closing bracket, because SavvyCAN reads a wrong port without it.</li>
 </ol>
 <p>For tools that ask for the parts separately, the interface is the part before <code>@</code>, and the address and port follow <code>can://</code>.</p>
 <h3 id="cangaroo-and-other-gs_usb-tools">CANgaroo and other gs_usb tools</h3>
 <p>These see each attached interface as a USB adapter:</p>
-<ol><li>Install the <a href="https://github.com/vadimgrn/usbip-win2">usbip-win2</a> driver once. It is a third-party kernel driver and needs administrator rights.</li>
+<ol>
+<li>Install the <a href="https://github.com/vadimgrn/usbip-win2">usbip-win2</a> driver once. It is a third-party kernel driver and needs administrator rights.</li>
 <li><p>While the gateway runs, choose <strong>Attach all</strong> under <strong>CAN tools</strong> in the window, or run this in a second terminal:</p>
 <div class="code"><pre tabindex="0"><code>vcan-gateway attach --all
 </code></pre></div>
@@ -296,7 +303,8 @@ vcantest loopback --interface-a sim0 --interface-b sim1 --count 100 --bidirectio
 <h3 id="python-can">python-can</h3>
 <p>python-can works best over socketcand, which needs no driver. See the <a href="#send-and-receive-from-python">example</a>.</p>
 <p>Its <code>gs_usb</code> interface needs care on Windows:</p>
-<ul><li>Wait for frames with <code>recv(None)</code> only. With usbip-win2 0.9.8.1, a read that times out returns junk, and later frames are damaged. <code>can.Notifier</code> and <code>recv(timeout)</code> are affected.</li>
+<ul>
+<li>Wait for frames with <code>recv(None)</code> only. With usbip-win2 0.9.8.1, a read that times out returns junk, and later frames are damaged. <code>can.Notifier</code> and <code>recv(timeout)</code> are affected.</li>
 <li>Every simulated adapter has USB address 0, so <code>bus</code> and <code>address</code> always select the first one, which can be a real bus. Select by <code>channel=&lt;position&gt;</code>, then check that <code>bus.gs_usb.serial_number</code> is <code>vcan-rs-&lt;interface&gt;</code> before sending.</li>
 </ul>
 <h3 id="your-own-socketcand-client">Your own socketcand client</h3>
@@ -311,7 +319,8 @@ vcantest loopback --interface-a sim0 --interface-b sim1 --count 100 --bidirectio
 </code></pre></div>
 <p>The last line is a frame from another program. Only raw mode delivers frames, and text outside <code>&lt; &gt;</code> ends the connection.</p>
 <h3 id="what-to-expect">What to expect</h3>
-<ul><li><strong>Tools can transmit on real buses</strong>, like any other client.</li>
+<ul>
+<li><strong>Tools can transmit on real buses</strong>, like any other client.</li>
 <li><strong>Start the interface first.</strong> A stopped interface appears in the tool as bus-off.</li>
 <li><strong>The bitrate stays as set in the broker.</strong> The gateway logs a warning when a tool asks for another one.</li>
 <li><strong>One program per simulated adapter.</strong> Several programs can use the same interface over the network.</li>
@@ -321,7 +330,8 @@ vcantest loopback --interface-a sim0 --interface-b sim1 --count 100 --bidirectio
 </ul>
 <h2 id="tray-icon">Tray icon</h2>
 <p>Minimise the window and it moves to the tray, beside the clock. Windows may put new icons behind the <strong>^</strong> arrow. Drag the icon out to keep it visible.</p>
-<ul><li><strong>Colour:</strong> the strip under "CAN" is green while the broker runs, grey while it does not, and red when an interface is unplugged, bus-off or faulty.</li>
+<ul>
+<li><strong>Colour:</strong> the strip under "CAN" is green while the broker runs, grey while it does not, and red when an interface is unplugged, bus-off or faulty.</li>
 <li><strong>Mouse over:</strong> each channel with traffic has its own line with received and sent frames per second, and any errors or lost frames so far. Active channels without traffic share the last line. Windows allows 127 characters, so with many busy channels the rest are counted as "+3 more".</li>
 <li><strong>Click</strong> to open the window again. Right-click for <strong>Exit</strong>, which closes only the window. The broker and the gateway keep running.</li>
 </ul>
@@ -333,7 +343,8 @@ vcantest loopback --interface-a sim0 --interface-b sim1 --count 100 --bidirectio
 <p>Only frames that arrive through the opposite adapter count. Latency is measured by the computer and includes both USB transfers.</p>
 <figure><img src="screenshots/loopback-test.png" width="1840" height="1290" alt="A passed loopback test between can0 and can1" loading="lazy"><figcaption>A passed loopback test between can0 and can1</figcaption></figure>
 <h2 id="good-to-know">Good to know</h2>
-<ul><li><strong>Any program on this computer can transmit</strong> through the broker, also on a real bus. The broker accepts connections from this computer only (port 29536).</li>
+<ul>
+<li><strong>Any program on this computer can transmit</strong> through the broker, also on a real bus. The broker accepts connections from this computer only (port 29536).</li>
 <li><strong>"Sent" does not mean "received".</strong> It means that the adapter's CAN controller took the frame. Another node may not have acknowledged it.</li>
 <li><strong>Lost frames in an adapter.</strong> Rarely, an adapter loses a frame without reporting it. The broker counts it under "TX failed" after one second and does not send it again.</li>
 <li><strong>High load.</strong> On our bench, 240,000 frames at 89% bus load all arrived, but some took up to 0.2 s and 2 were out of order.</li>
