@@ -24,6 +24,21 @@ This puts all programs in `build`. Keep them in one folder, because they look fo
 
 `make` must be GNU make with a Unix shell, for example from [MSYS2](https://www.msys2.org), whose `usr\bin` folder must be on the search path. Without it, run `cargo build --release` and use the programs in `target\release`.
 
+## Windows installer
+
+```powershell
+make win
+```
+
+This builds `build\win\vcan-rs-<tag>_<date><time>[+dirty]-setup.exe`, one file with all programs, this guide and the licences. Besides the tools above, it needs NSIS: `pacman -S mingw-w64-ucrt-x86_64-nsis`, with MSYS2's `ucrt64\bin` folder on the search path. The first build takes several minutes.
+
+- **Folder:** the installer proposes `C:\e200-toolchain`. Programs go to `bin`, beside the toolchain, and the rest to `share\vcan-rs`.
+- **Start:** open **Virtual CAN Manager** in the Start menu. The search path is not changed, so type the full path for the command-line programs, for example `C:\e200-toolchain\bin\vcanctl status`.
+- **Requirements:** 64-bit Windows. No administrator rights and no Visual C++ runtime are needed. The drivers for [USB adapters](#prepare-an-adapter) and for [CANgaroo](#other-can-tools) are not included.
+- **Upgrade or uninstall:** first exit the window from its tray icon, then run `vcan-gateway stop` and `vcanctl down`. The installer changes nothing while the programs run. Uninstalling removes only the vcan files, and keeps your settings.
+- **Without questions:** `setup.exe /S /D=C:\folder`. The exit code is 2 when the programs are running or the folder cannot be written.
+- **Not signed:** Windows may warn about an unknown publisher.
+
 ## Prepare an adapter
 
 Windows needs the WinUSB driver for each adapter:
