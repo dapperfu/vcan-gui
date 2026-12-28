@@ -1,0 +1,20 @@
+[package]
+name = "vcan-vector"
+description = "Exchanges frames with Vector CAN channels through an installed XL Driver Library"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+libloading = "0.8"
+thiserror.workspace = true
+vcan-compat = { path = "../vcan-compat" }
+vcan-core.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Threading"] }
+
+# The workspace forbids unsafe code. Calls into Vector's library need it, so this crate has its own settings.
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
