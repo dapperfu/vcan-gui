@@ -1,8 +1,37 @@
 # vcan-rs
 
-A CAN broker for Windows. It owns your CAN adapters and shares them, together with virtual CAN buses, between any number of programs. Interfaces keep their names (`can0`, `vcan0`) when adapters are unplugged or the computer restarts.
+vcan-rs brings shared, named CAN interfaces to Windows, much like `can0` and `vcan0` on Linux. A background program, the broker, owns your CAN adapters and shares them, together with virtual CAN buses, between any number of programs. Existing tools connect through protocols they already support. Interfaces keep their names when adapters are unplugged or the computer restarts.
 
 Version 0.1.0 supports GS-USB adapters such as CANable, and virtual interfaces. Linux is planned but not supported yet.
+
+**Contents:** [Why](#why-vcan-rs) · [How it works](#how-it-works) · [Build](#build) · [Installer](#windows-installer) · [Prepare an adapter](#prepare-an-adapter) · [First use](#first-use) · [Examples](#examples) · [Use existing tools](#how-existing-tools-see-the-interfaces) · [Tray icon](#tray-icon) · [Loopback test](#loopback-test) · [Good to know](#good-to-know) · [Write a client](#write-a-client)
+
+## Why vcan-rs
+
+Linux has SocketCAN in its kernel: every adapter is a network interface, every program can open it at the same time, and `vcan` gives you a bus without hardware. Windows has no equivalent, and this gets in the way every day:
+
+| Without a broker | With vcan-rs |
+|---|---|
+| One program opens a GS-USB adapter and locks out all others. To send from a script, you must close the trace window | Every program shares the adapter through the broker |
+| A test needs an adapter, a second node and a wired bus | `vcan0` works on any PC, and in CI |
+| Which adapter is which depends on the order or the port they were plugged into | `can0` is bound to a USB serial number and stays `can0` |
+| Each tool sets the bitrate itself, and a wrong one disturbs a live bus | The bitrate is set once, in the broker. Tools that connect through the gateway cannot change it |
+| Each tool needs its own support for each adapter | A tool needs only one protocol that the gateway speaks |
+
+If only one program ever uses your adapter, you do not need vcan-rs.
+
+## How it works
+
+```mermaid
+flowchart LR
+    savvy[SavvyCAN] -->|GVRET or socketcand| gateway
+    python[python-can] -->|socketcand| gateway
+    cangaroo[CANgaroo] -->|simulated USB adapter| gateway
+    gateway[vcan-gateway] --> broker
+    own[vcan-gui, vcanctl, your client] -->|TCP 29536| broker
+    broker[vcand, the broker] --> can0[can0: CANable on USB]
+    broker --> vcan0[vcan0: virtual bus]
+```
 
 | Program | Purpose |
 |---|---|
@@ -34,7 +63,7 @@ This builds `build\win\vcan-rs-<tag>_<date><time>[+dirty]-setup.exe`, one file w
 
 - **Folder:** the installer proposes `C:\e200-toolchain`. Programs go to `bin`, beside the toolchain, and the rest to `share\vcan-rs`.
 - **Start:** open **Virtual CAN Manager** in the Start menu. The search path is not changed, so type the full path for the command-line programs, for example `C:\e200-toolchain\bin\vcanctl status`.
-- **Requirements:** 64-bit Windows. No administrator rights and no Visual C++ runtime are needed. The drivers for [USB adapters](#prepare-an-adapter) and for [CANgaroo](#other-can-tools) are not included.
+- **Requirements:** 64-bit Windows. No administrator rights and no Visual C++ runtime are needed. The drivers for [USB adapters](#prepare-an-adapter) and for [CANgaroo](#cangaroo-and-other-gs_usb-tools) are not included.
 - **Upgrade or uninstall:** first exit the window from its tray icon, then run `vcan-gateway stop` and `vcanctl down`. The installer changes nothing while the programs run. Uninstalling removes only the vcan files, and keeps your settings.
 - **Without questions:** `setup.exe /S /D=C:\folder`. The exit code is 2 when the programs are running or the folder cannot be written.
 - **Not signed:** Windows may warn about an unknown publisher.
@@ -73,6 +102,192 @@ vcanctl send can0 123#DEADBEEF
 
 Settings are stored in `%APPDATA%\vcan-rs\config.toml`, and the log is beside it in `vcand.log`. To use another configuration file, choose **Configuration > Open…** in the window, which remembers it.
 
+## Examples
+
+These start from a running broker (`vcanctl up`). The commands assume that the programs are on the search path. Otherwise type the full path.
+
+### Try it without hardware
+
+Print everything on `vcan0`:
+
+```powershell
+vcanctl dump vcan0
+```
+
+Send from a second terminal:
+
+```powershell
+vcanctl send vcan0 123#DEADBEEF
+```
+
+The first terminal shows the time, the interface and the frame:
+
+```text
+(1798427115.222065) vcan0 123#DEADBEEF
+```
+
+Frames are written as in Linux can-utils:
+
+| Text | Frame |
+|---|---|
+| `123#DEADBEEF` | Standard identifier, 4 bytes |
+| `18FF50E5#0102` | Extended identifier, written with 8 digits |
+| `123#R4` | Remote frame, length 4 |
+| `123##1AABB` | CAN FD with bitrate switching |
+
+### Watch a bus while a script sends on it
+
+Leave `vcanctl dump can0`, SavvyCAN or both open, and run your script against `can0` at the same time. All of them see the frames. Use `vcanctl status` to see each interface with its counters:
+
+```text
+INTERFACE       STATE       BITRATE         RX         TX  ERRORS  DROPPED  DEVICE
+can0            UP           500000        100        100       0        0  YOUR_SERIAL
+vcan0           UP                -          4          4       0        0
+```
+
+### Send and receive from Python
+
+With [python-can](https://python-can.readthedocs.io), while the gateway runs:
+
+```python
+import can
+
+with can.Bus(interface="socketcand", channel="vcan0", host="127.0.0.1", port=29537) as bus:
+    bus.send(can.Message(arbitration_id=0x123, data=[0xDE, 0xAD], is_extended_id=False))
+    print(bus.recv(5))  # The next frame from another program, or None after 5 s
+```
+
+A program does not receive its own frames. Send one with `vcanctl send vcan0 321#01` to see it arrive.
+
+### Test in CI without adapters
+
+Two simulated interfaces share a wire in memory. The report says that the result is simulated, so it cannot pass for a hardware test:
+
+```powershell
+vcanctl bind sim0 --simulated --serial wire --channel 0
+vcanctl bind sim1 --simulated --serial wire --channel 1
+vcanctl start-all
+vcantest loopback --interface-a sim0 --interface-b sim1 --count 100 --bidirectional --report results.xml
+```
+
+`start-all` also starts any real adapter that is bound. On a PC with adapters, start `sim0` and `sim1` by name instead. The bindings are saved. Remove them with `vcanctl unbind sim0` and `vcanctl unbind sim1`.
+
+## How existing tools see the interfaces
+
+Tools do not see the broker itself. `vcan-gateway` presents each interface in forms that they already know, without changes to the tools:
+
+| The tool looks for | It finds | Extra driver |
+|---|---|---|
+| gs_usb (candleLight) USB adapters | One USB adapter for each attached interface, named `vcan-rs can0`, `vcan-rs vcan0` and so on | [usbip-win2](https://github.com/vadimgrn/usbip-win2) |
+| A socketcand server | Every interface by its own name, at `127.0.0.1` port 29537 | None |
+| A GVRET device on the network | Groups of four interfaces, as buses 0 to 3, at `127.0.0.1`, `127.0.0.2`, … port 23 | None |
+
+Choose by tool:
+
+| Tool | Use | State |
+|---|---|---|
+| python-can | socketcand | Tested, sending and receiving |
+| [SavvyCAN](#savvycan) | GVRET or socketcand | Built to match its source code. A full test in the tool is still open |
+| [CANgaroo](#cangaroo-and-other-gs_usb-tools) | Simulated USB adapter | Built to match its source code. A full test in the tool is still open |
+| CANape and other Vector tools | | Not yet. A link to Vector's virtual channels is in progress |
+
+What a tool does **not** find:
+
+- **SocketCAN sockets.** Windows has none, and vcan-rs does not add them. A program that opens a Linux `AF_CAN` socket, such as `candump`, needs `vcanctl` or socketcand instead.
+- **A serial (COM) port, or a PEAK, Kvaser or Vector device.** Tools that support only those cannot connect.
+- **The real adapter, while its interface is started.** The broker holds it, so opening it directly fails. Choose the `vcan-rs …` adapter or a network connection.
+
+### Start the gateway
+
+The window starts the gateway together with the broker. To stop it or start it again, open **CAN tools**. It keeps running after the window closes, and logs to `%APPDATA%\vcan-rs\vcan-gateway.log`.
+
+From the command line, start it and keep it running:
+
+```powershell
+vcan-gateway
+```
+
+`vcan-gateway stop` ends it.
+
+If your broker does not use port 29536, add its address to every command, for example `vcan-gateway --broker 127.0.0.1:29600`.
+
+### SavvyCAN
+
+SavvyCAN connects over the network, with no driver. The gateway announces its servers every two seconds on this computer, and SavvyCAN lists servers that announce themselves. You can also enter them by hand:
+
+| Connection type | Address | Interfaces |
+|---|---|---|
+| GVRET | `127.0.0.1` | The first four, as buses 0 to 3 |
+| GVRET | `127.0.0.2`, `127.0.0.3`, … | The next groups of four |
+| socketcand | `127.0.0.1`, port 29537 | One per connection, chosen by name |
+
+For GVRET, physical interfaces come first, then virtual ones. With `can0`, `can1`, `vcan0`, `vcan1` and `vcan2`, bus 2 at `127.0.0.1` is `vcan0`, and bus 0 at `127.0.0.2` is `vcan2`. Restart the gateway after adding or removing interfaces, because that can move an interface to another group.
+
+socketcand offers every bound adapter and every virtual interface, also those added while the gateway runs. To connect:
+
+1. Choose **Copy socketcand** beside the interface on the **Dashboard**. This copies, for example, `vcan0@vcan-rs (can://127.0.0.1:29537)`.
+2. In SavvyCAN's new connection window, choose **socketcand** and paste it as the bus. Keep the closing bracket, because SavvyCAN reads a wrong port without it.
+
+For tools that ask for the parts separately, the interface is the part before `@`, and the address and port follow `can://`.
+
+### CANgaroo and other gs_usb tools
+
+These see each attached interface as a USB adapter:
+
+1. Install the [usbip-win2](https://github.com/vadimgrn/usbip-win2) driver once. It is a third-party kernel driver and needs administrator rights.
+2. While the gateway runs, choose **Attach all** under **CAN tools** in the window, or run this in a second terminal:
+
+   ```powershell
+   vcan-gateway attach --all
+   ```
+
+   To plug in only some, name them: `vcan-gateway attach can0 vcan0`. **Detach** or `vcan-gateway detach` unplugs them.
+3. Open the tool, or let it search for devices again.
+
+To tell simulated adapters from real ones, compare what Windows and the tools report:
+
+| | Simulated adapter |
+|---|---|
+| Product name | `vcan-rs <interface>`, for example `vcan-rs can0` |
+| Serial number | `vcan-rs-<interface>`, for example `vcan-rs-can0` |
+| USB id | `1209:2323`. A real CANable often has `1D50:606F` |
+| Channels | One |
+
+### python-can
+
+python-can works best over socketcand, which needs no driver. See the [example](#send-and-receive-from-python).
+
+Its `gs_usb` interface needs care on Windows:
+
+- Wait for frames with `recv(None)` only. With usbip-win2 0.9.8.1, a read that times out returns junk, and later frames are damaged. `can.Notifier` and `recv(timeout)` are affected.
+- Every simulated adapter has USB address 0, so `bus` and `address` always select the first one, which can be a real bus. Select by `channel=<position>`, then check that `bus.gs_usb.serial_number` is `vcan-rs-<interface>` before sending.
+
+### Your own socketcand client
+
+The protocol is text, so any language with TCP sockets can use it. Lines marked `>` are sent by the client:
+
+```text
+  < hi >
+> < open vcan0 >
+  < ok >
+> < rawmode >
+  < ok >
+> < send 123 4 DE AD BE EF >
+  < frame 18FF50E5 1798427116.390496 0102 >
+```
+
+The last line is a frame from another program. Only raw mode delivers frames, and text outside `< >` ends the connection.
+
+### What to expect
+
+- **Tools can transmit on real buses**, like any other client.
+- **Start the interface first.** A stopped interface appears in the tool as bus-off.
+- **The bitrate stays as set in the broker.** The gateway logs a warning when a tool asks for another one.
+- **One program per simulated adapter.** Several programs can use the same interface over the network.
+- **Attach again** after a restart of the computer, the gateway or the broker, and after adding interfaces.
+- **CAN FD** frames are skipped for a gs_usb tool that did not enable CAN FD. In SavvyCAN, use GVRET for CAN FD.
+- **A fully loaded computer** can delay each frame by about 0.1 s.
+
 ## Tray icon
 
 Minimise the window and it moves to the tray, beside the clock. Windows may put new icons behind the **^** arrow. Drag the icon out to keep it visible.
@@ -103,72 +318,6 @@ Only frames that arrive through the opposite adapter count. Latency is measured 
 - **Slow programs** lose the newest frames once their queue is full. The count is shown under "Dropped".
 - **Bus-off** restarts after 100 ms. Bind with `--restart-ms 0` to keep the interface off instead.
 - **No bridging.** Frames are never forwarded from one interface to another.
-
-## Other CAN tools
-
-While an interface is started, the broker holds its adapter, so other programs cannot open that adapter directly. `vcan-gateway` gives them access through the broker, without changes to the tools.
-
-The window starts the gateway together with the broker. To stop it or start it again, open **CAN tools**. It keeps running after the window closes, and logs to `%APPDATA%\vcan-rs\vcan-gateway.log`. **Attach** and **Detach** plug in and unplug the simulated USB adapters.
-
-From the command line, start it and keep it running:
-
-```powershell
-vcan-gateway
-```
-
-`vcan-gateway stop` ends it.
-
-If your broker does not use port 29536, add its address to every command, for example `vcan-gateway --broker 127.0.0.1:29600`.
-
-**CANgaroo and other gs_usb tools** see each interface as a USB adapter named `vcan-rs can0`, `vcan-rs vcan0` and so on:
-
-1. Install the [usbip-win2](https://github.com/vadimgrn/usbip-win2) driver once. It is a third-party kernel driver and needs administrator rights.
-2. While the gateway runs, choose **Attach all** in the window, or run this in a second terminal:
-
-   ```powershell
-   vcan-gateway attach --all
-   ```
-
-   To plug in only some, name them: `vcan-gateway attach can0 vcan0`. `detach` unplugs them.
-3. Open the tool, or let it search for devices again.
-
-**SavvyCAN** can also connect over the network, with no driver:
-
-| Connection type | Address | Interfaces |
-|---|---|---|
-| GVRET | `127.0.0.1` | The first four, as buses 0 to 3 |
-| GVRET | `127.0.0.2`, `127.0.0.3`, … | The next groups of four |
-| socketcand | `127.0.0.1`, port 29537 | One per connection, chosen by name |
-
-For GVRET, physical interfaces come first, then virtual ones. Restart the gateway after adding or removing interfaces, because that can move an interface to another group.
-
-**socketcand** offers every bound adapter and every virtual interface, also those added while the gateway runs. To connect SavvyCAN:
-
-1. Choose **Copy socketcand** beside the interface on the **Dashboard**. This copies, for example, `vcan0@vcan-rs (can://127.0.0.1:29537)`.
-2. In SavvyCAN's new connection window, choose **socketcand** and paste it as the bus. Keep the closing bracket, because SavvyCAN reads a wrong port without it.
-
-For tools that ask for the parts separately, the interface is the part before `@`, and the address and port follow `can://`.
-
-**python-can** works best over socketcand, which needs no driver:
-
-```python
-bus = can.Bus(interface="socketcand", channel="vcan0", host="127.0.0.1", port=29537)
-```
-
-Its `gs_usb` interface needs care on Windows:
-
-- Wait for frames with `recv(None)` only. With usbip-win2 0.9.8.1, a read that times out returns junk, and later frames are damaged. `can.Notifier` and `recv(timeout)` are affected.
-- Every simulated adapter has USB address 0, so `bus` and `address` always select the first one, which can be a real bus. Select by `channel=<position>`, then check that `bus.gs_usb.serial_number` is `vcan-rs-<interface>` before sending.
-
-What to expect:
-
-- **Tools can transmit on real buses**, like any other client.
-- **Start the interface first.** A stopped interface appears in the tool as bus-off.
-- **The bitrate stays as set in the broker.** The gateway logs a warning when a tool asks for another one.
-- **One program per simulated adapter.** Several programs can use the same interface over the network.
-- **Attach again** after a restart of the computer, the gateway or the broker, and after adding interfaces.
-- **CAN FD** frames are skipped for a gs_usb tool that did not enable CAN FD. In SavvyCAN, use GVRET for CAN FD.
-- **A fully loaded computer** can delay each frame by about 0.1 s.
 
 ## Write a client
 
