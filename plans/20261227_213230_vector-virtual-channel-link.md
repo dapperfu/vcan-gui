@@ -6,7 +6,7 @@
 CANape <-> Vector virtual channel <-> vcan-gateway <-> vcand <-> can0 (CANable) or vcan0
 ```
 
-**Status:** waiting for the user's answers. No Build before that.
+**Status:** in progress. On 2026-12-27 the user confirmed question 1 and changed none of the other proposed answers.
 
 ## Questions
 
@@ -14,7 +14,7 @@ The proposed answer applies unless the user changes it.
 
 | # | Question | Proposed answer |
 |---:|---|---|
-| 1 | Does the CANape licence allow measuring on a virtual channel without Vector hardware? | Unknown. The user checks this in CANape first, because a refusal ends this plan |
+| 1 | Does the CANape licence allow measuring on a virtual channel without Vector hardware? | Yes. The user reports that CANape goes online on it |
 | 2 | Which interfaces can be linked? | Any, physical or virtual. The user names the interface and the channel |
 | 3 | May CANape transmit on a real bus through the link? | Yes, with the same rules as any broker client. XCP and CCP need it |
 | 4 | Are links restored after a restart? | No. They are made again, like simulated gs_usb adapters. Saving them would change the configuration file, which older versions then reject |
