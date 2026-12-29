@@ -50,7 +50,7 @@ enum Action {
         #[arg(long)]
         json: bool,
     },
-    /// List connected USB adapters
+    /// List connected CAN adapters
     Scan {
         #[arg(long)]
         json: bool,
@@ -197,6 +197,8 @@ impl From<Binding> for PhysicalConfig {
             name: binding.interface,
             backend: if binding.simulated {
                 BackendKind::Sim
+            } else if cfg!(target_os = "linux") {
+                BackendKind::SocketCan
             } else {
                 BackendKind::GsUsb
             },
@@ -252,6 +254,12 @@ fn print_device(device: &DeviceInfo) {
     );
     println!("  serial   {}", device.serial.as_deref().unwrap_or("none"));
     println!("  port     {}", device.port);
+    if let Some(name) = &device.kernel_name {
+        println!("  kernel   {name}");
+    }
+    if let Some(driver) = &device.driver {
+        println!("  driver   {driver}");
+    }
     println!("  bound to {}", device.bound_to.as_deref().unwrap_or("-"));
     if let Some(found) = &device.capabilities {
         println!(
