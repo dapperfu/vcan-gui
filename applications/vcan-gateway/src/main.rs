@@ -25,7 +25,7 @@ struct Arguments {
     broker: SocketAddr,
     #[command(flatten)]
     ports: Ports,
-    /// Do not announce the servers to tools on this computer
+    /// Do not announce the socketcand server to tools on this computer
     #[arg(long)]
     no_announce: bool,
     /// Log to a file instead of the console [default file: vcan-gateway.log in the user's vcan-rs directory]
@@ -135,7 +135,6 @@ fn run(arguments: Arguments) -> Result<(), Box<dyn Error>> {
     ensure_running(arguments.broker, None)?;
     gateway::run(Config {
         broker: arguments.broker,
-        gvret_port: ports.gvret_port,
         socketcand_port: ports.socketcand_port,
         usbip_port: port,
         announce: !arguments.no_announce,

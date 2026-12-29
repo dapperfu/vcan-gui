@@ -15,7 +15,6 @@ fn a_running_gateway_reports_its_state_and_stops_on_request() {
     let broker = start_broker();
     let config = Config {
         broker,
-        gvret_port: free_port(),
         socketcand_port: free_port(),
         usbip_port: free_port(),
         announce: false,
@@ -44,7 +43,6 @@ fn a_running_gateway_reports_its_state_and_stops_on_request() {
 fn a_gateway_for_another_broker_is_not_reused() {
     let config = start();
     let ports = Ports {
-        gvret_port: config.gvret_port,
         socketcand_port: config.socketcand_port,
         usbip_port: config.usbip_port,
     };
@@ -65,8 +63,6 @@ fn the_program_ends_when_told_to_stop() {
     let ports = [
         "--socketcand-port",
         &port,
-        "--gvret-port",
-        &free_port().to_string(),
         "--usbip-port",
         &free_port().to_string(),
     ]

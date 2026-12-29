@@ -22,9 +22,6 @@ const STATUS_WORDS: [&str; 2] = ["vcan-rs", "gateway"];
 /// Where the gateway serves tools.
 #[derive(Debug, Clone, Copy, Args)]
 pub struct Ports {
-    /// Port for GVRET. SavvyCAN always uses 23
-    #[arg(long, default_value_t = 23)]
-    pub gvret_port: u16,
     /// Port for socketcand
     #[arg(long, default_value_t = 29537)]
     pub socketcand_port: u16,
@@ -153,7 +150,6 @@ pub fn start(broker: SocketAddr, ports: Ports) -> Result<Status, ClientError> {
     }
     let arguments = [
         ("--broker", broker.to_string()),
-        ("--gvret-port", ports.gvret_port.to_string()),
         ("--socketcand-port", port.to_string()),
         ("--usbip-port", ports.usbip_port.to_string()),
     ];

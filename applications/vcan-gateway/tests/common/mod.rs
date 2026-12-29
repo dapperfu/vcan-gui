@@ -44,7 +44,6 @@ pub fn start_broker() -> SocketAddr {
 pub fn start() -> Config {
     let config = Config {
         broker: start_broker(),
-        gvret_port: free_port(),
         socketcand_port: free_port(),
         usbip_port: free_port(),
         announce: false,
