@@ -20,6 +20,12 @@ pub struct DeviceInfo {
     pub problem: Option<String>,
     /// Interface name this adapter is bound to.
     pub bound_to: Option<String>,
+    /// Current kernel interface name, when the adapter is a SocketCAN device.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kernel_name: Option<String>,
+    /// Kernel driver, for example `gs_usb`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub driver: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
