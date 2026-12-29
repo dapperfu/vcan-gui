@@ -79,8 +79,20 @@ fn bind_sim(control: &mut Control, name: &str, channel: u8) {
     assert_eq!(info.state, InterfaceState::Active);
 }
 
+fn skip_without_kernel() -> bool {
+    if vcan_broker::kernel_ready() {
+        false
+    } else {
+        eprintln!("skipping: Linux virtual interfaces need CAP_NET_ADMIN");
+        true
+    }
+}
+
 #[test]
 fn virtual_interfaces_are_shared_and_isolated() {
+    if skip_without_kernel() {
+        return;
+    }
     let address = broker(64);
     let (mut a, _keep, ids) = join(address, on(&["vcan0", "vcan1"]));
     let (_b, mut on_0, _) = join(address, on(&["vcan0"]));
@@ -97,6 +109,9 @@ fn virtual_interfaces_are_shared_and_isolated() {
 
 #[test]
 fn a_client_may_send_and_leave() {
+    if skip_without_kernel() {
+        return;
+    }
     let address = broker(4096);
     let (_keep, mut receiver, _) = join(address, on(&["vcan0"]));
     let (mut sender, closing, ids) = join(address, on(&["vcan0"]));
@@ -111,6 +126,9 @@ fn a_client_may_send_and_leave() {
 
 #[test]
 fn a_slow_client_is_told_how_many_frames_it_lost() {
+    if skip_without_kernel() {
+        return;
+    }
     let address = broker(8);
     let (_slow, mut slow, _) = join(address, on(&["vcan0"]));
     let (mut sender, _keep, ids) = join(address, on(&["vcan0"]));
@@ -133,6 +151,9 @@ fn a_slow_client_is_told_how_many_frames_it_lost() {
 
 #[test]
 fn exclusive_transmission_rejects_others_until_released() {
+    if skip_without_kernel() {
+        return;
+    }
     let address = broker(64);
     let mut control = Control::connect(address).unwrap();
     bind_sim(&mut control, "can0", 0);
@@ -170,6 +191,9 @@ fn exclusive_transmission_rejects_others_until_released() {
 
 #[test]
 fn http_requests_cannot_carry_commands() {
+    if skip_without_kernel() {
+        return;
+    }
     let address = broker(64);
     let mut stream = TcpStream::connect(address).unwrap();
     let body = r#"{"version":1,"command":"shutdown"}"#;
@@ -183,6 +207,9 @@ fn http_requests_cannot_carry_commands() {
 
 #[test]
 fn failed_commands_keep_the_connection_open() {
+    if skip_without_kernel() {
+        return;
+    }
     let address = broker(64);
     let mut control = Control::connect(address).unwrap();
     let missing = Command::Stop {
