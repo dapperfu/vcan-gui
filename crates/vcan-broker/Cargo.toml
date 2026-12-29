@@ -14,5 +14,8 @@ vcan-core.workspace = true
 vcan-gs-usb.workspace = true
 vcan-protocol.workspace = true
 
+[target.'cfg(target_os = "linux")'.dependencies]
+vcan-socketcan = { path = "../vcan-socketcan" }
+
 [lints]
 workspace = true
