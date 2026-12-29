@@ -9,7 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use common::{WAIT, connect, peer, received, start};
+use common::{WAIT, connect, peer, received, skip_without_kernel, start};
 use vcan_client::{Control, protocol::control::Command};
 use vcan_core::{CanFrame, FrameFlags};
 use vcan_gateway::gateway::Config;
@@ -34,6 +34,9 @@ fn open(config: Config, interface: &str) -> TcpStream {
 
 #[test]
 fn opening_a_stopped_interface_does_not_start_it() {
+    if skip_without_kernel() {
+        return;
+    }
     let config = start();
     let stop = Command::Stop {
         interface: "vcan0".into(),
@@ -54,6 +57,9 @@ fn opening_a_stopped_interface_does_not_start_it() {
 
 #[test]
 fn socketcand_carries_frames_both_ways() {
+    if skip_without_kernel() {
+        return;
+    }
     let config = start();
     let mut tool = open(config, "vcan7");
     let (mut sender, mut receiver, id) = peer(config, "vcan7");
@@ -77,6 +83,9 @@ fn socketcand_carries_frames_both_ways() {
 
 #[test]
 fn web_requests_cannot_send_frames() {
+    if skip_without_kernel() {
+        return;
+    }
     let config = start();
     let (_sender, mut receiver, _) = peer(config, "vcan0");
     let mut stream = connect(SocketAddr::from(([127, 0, 0, 1], config.socketcand_port)));
@@ -90,6 +99,9 @@ fn web_requests_cannot_send_frames() {
 
 #[test]
 fn a_tool_that_leaves_is_forgotten() {
+    if skip_without_kernel() {
+        return;
+    }
     let config = start();
     let tool = open(config, "vcan0");
     let clients = || {
