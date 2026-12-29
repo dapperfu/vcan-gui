@@ -64,6 +64,7 @@ impl Broker {
             }
         }
         self.stop_all().await;
+        self.release_kernel().await;
         info!("broker stopped");
         Ok(())
     }
