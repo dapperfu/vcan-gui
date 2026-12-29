@@ -1,14 +1,14 @@
 # vcan-rs
 
-vcan-rs brings shared, named CAN interfaces to Windows and Linux. A background program, the broker, owns your CAN adapters and shares them, together with virtual CAN buses, between any number of programs. Existing tools connect through protocols they already support. Interfaces keep their names when adapters are unplugged or the computer restarts.
+vcan-rs simplifies CAN bus management on Windows and Linux. Virtual CAN Manager is the window for that work: bind each adapter to a lasting name, start and stop buses, add virtual interfaces, and give other CAN tools access. A background program, the broker, owns the adapters and shares them, together with the virtual buses, between any number of programs. Interfaces keep their names when adapters are unplugged or the computer restarts.
 
-Version 0.1.0 supports GS-USB adapters such as CANable, and virtual interfaces, on Windows and Linux. On Linux the broker uses the kernel SocketCAN drivers, so `candump`, `cansend` and python-can can open the same `can0` or `vcan0` at the same time.
+Version 0.1.0 supports GS-USB adapters such as CANable, and virtual interfaces, on Windows and Linux. On Linux the broker uses the kernel SocketCAN drivers, so `candump`, `cansend` and python-can can open the same `can0` or `vcan0` at the same time. On Windows the same names are shared through the broker, because Windows has no SocketCAN of its own.
 
-![The dashboard of Virtual CAN Manager with two physical and two virtual interfaces](docs/screenshots/dashboard.png)
+![The Linux dashboard of Virtual CAN Manager with two CANable adapters and two virtual buses](docs/screenshots/linux-dashboard.png)
 
-*The screenshots show a demo with simulated adapters.*
+*Linux pictures show two CANable adapters on this bench. Windows pictures show a demo with simulated adapters.*
 
-**Contents:** [Why](#why-vcan-rs) · [How it works](#how-it-works) · [Build](#build) · [Windows installer](#windows-installer) · [Debian package](#debian-package) · [Prepare an adapter](#prepare-an-adapter) · [First use](#first-use) · [Examples](#examples) · [Use existing tools](#how-existing-tools-see-the-interfaces) · [Tray icon](#tray-icon) · [Loopback test](#loopback-test) · [Good to know](#good-to-know) · [Write a client](#write-a-client)
+**Contents:** [Why](#why-vcan-rs) · [How it works](#how-it-works) · [Virtual CAN Manager](#virtual-can-manager) · [Build](#build) · [Windows installer](#windows-installer) · [Debian package](#debian-package) · [Prepare an adapter](#prepare-an-adapter) · [First use](#first-use) · [Examples](#examples) · [Use existing tools](#how-existing-tools-see-the-interfaces) · [Tray icon](#tray-icon) · [Loopback test](#loopback-test) · [Good to know](#good-to-know) · [Write a client](#write-a-client)
 
 ## Why vcan-rs
 
@@ -22,7 +22,7 @@ Linux has SocketCAN in its kernel: every adapter is a network interface, every p
 | Each tool sets the bitrate itself, and a wrong one disturbs a live bus | The bitrate is set once, in the broker. Tools that connect through the gateway cannot change it |
 | Each tool needs its own support for each adapter | A tool needs only one protocol that the gateway speaks |
 
-If only one program ever uses your adapter, you do not need vcan-rs.
+On Linux, SocketCAN already shares the kernel device. vcan-rs still binds each adapter to a serial number, keeps the name when the kernel would otherwise renumber it, and puts the same names, virtual buses and tests in one window. If only one program ever uses your adapter, you do not need vcan-rs.
 
 ## How it works
 
@@ -39,11 +39,33 @@ flowchart LR
 
 | Program | Purpose |
 |---|---|
-| `vcan-gui` | Window to bind, start, stop and test interfaces, and to give other CAN tools access |
+| `vcan-gui` | Virtual CAN Manager. Bind, start, stop and test interfaces, and give other CAN tools access |
 | `vcand` | The broker. Started by the other programs when needed, and keeps running after they close |
 | `vcanctl` | The same from the command line, and sending and printing frames |
 | `vcan-gateway` | Access for existing tools such as CANgaroo and SavvyCAN |
 | `vcantest` | Loopback test between two adapters, for benches and CI |
+
+## Virtual CAN Manager
+
+Virtual CAN Manager is the everyday window for CAN bus management. The same tabs run on Windows and Linux. The broker bar shows whether the broker is running, how many interfaces are up, and how long it has been up. **Start all**, **Stop all** and **Add virtual interface…** sit on the Dashboard.
+
+Each physical interface keeps a name, a state, frame counters, a bitrate and the adapter serial. Each virtual interface is a bus that needs no hardware. **Copy socketcand** copies the address that SavvyCAN and python-can use.
+
+![The Windows dashboard of Virtual CAN Manager with two simulated adapters and two virtual buses](docs/screenshots/dashboard.png)
+
+On Linux the Dashboard lists the same names. Started interfaces are already SocketCAN devices, so a script can open `can0` while the window is still showing its counters. The serial numbers stay with the adapters.
+
+On Windows the second tab is **USB devices**. It lists GS-USB adapters that have the WinUSB driver. On Linux the second tab is **CAN devices**. It lists kernel adapters with serial, current SocketCAN name, USB port and driver, so a bind stays with the adapter.
+
+![The Linux CAN devices tab, with one CANable bound as can0 and a second adapter waiting to be bound](docs/screenshots/linux-can-devices.png)
+
+**CAN tools** starts and stops the gateway. On Windows it also attaches simulated USB adapters for CANgaroo. On Linux it notes that started interfaces are already SocketCAN devices, and the gateway still offers the same names over socketcand.
+
+![The Windows CAN tools tab, with the gateway running and a list of simulated USB adapters](docs/screenshots/can-tools.png)
+
+![The Linux CAN tools tab, with the gateway running and the SocketCAN note](docs/screenshots/linux-can-tools.png)
+
+**Loopback test** sends numbered frames from one named interface to the other. **Log** shows the broker log. Minimise the window and it moves to the tray, as described under [Tray icon](#tray-icon).
 
 ## Build
 
@@ -109,7 +131,7 @@ If `vcanctl scan` still says that the driver is missing, unplug the adapter and 
 
 ## First use
 
-In the window: open **USB devices** on Windows or **CAN devices** on Linux, choose **Bind…** for each adapter, then **Start** it on the **Dashboard**. On Linux a started interface is already a SocketCAN device with that name.
+In the window: open **USB devices** on Windows or **CAN devices** on Linux, choose **Bind…** for each adapter, then **Start** it on the **Dashboard**. Binding only assigns a name. Start the interface afterwards. On Linux a started interface is already a SocketCAN device with that name.
 
 From the command line:
 
@@ -127,9 +149,11 @@ In a second terminal:
 vcanctl send can0 123#DEADBEEF
 ```
 
-`vcan0` and `vcan1` exist from the start and need no hardware. To add more, choose **Add virtual interface…** in the window, or run `vcanctl add-virtual vcan 2 5` for `vcan2` to `vcan5`. They are saved in the configuration.
+`vcan0` and `vcan1` exist from the start and need no hardware. To add more, choose **Add virtual interface…** in the window, or run `vcanctl add-virtual vcan 2 5` for `vcan2` to `vcan5`. They are saved in the configuration. On Linux a new virtual interface is a kernel `vcan` device that other SocketCAN programs can open.
 
-![The dialog that adds virtual interfaces](docs/screenshots/add-virtual-interface.png)
+![The Windows dialog that adds virtual interfaces](docs/screenshots/add-virtual-interface.png)
+
+![The Linux dialog that adds virtual interfaces](docs/screenshots/linux-add-virtual.png)
 
 Settings are stored in `%APPDATA%\vcan-rs\config.toml` on Windows and in `~/.config/vcan-rs/config.toml` on Linux, unless `XDG_CONFIG_HOME` is set. The log is beside the configuration in `vcand.log`. To use another configuration file, choose **Configuration > Open…** in the window, which remembers it.
 
@@ -240,8 +264,6 @@ What a tool does **not** find:
 
 The window starts the gateway together with the broker. To stop it or start it again, open **CAN tools**. It keeps running after the window closes, and logs to `%APPDATA%\vcan-rs\vcan-gateway.log` on Windows or `~/.config/vcan-rs/vcan-gateway.log` on Linux. On Linux, **CAN tools** also notes that started interfaces are already SocketCAN devices. USB attach stays a Windows path.
 
-![The CAN tools tab, with the gateway running and a list of simulated USB adapters](docs/screenshots/can-tools.png)
-
 From the command line, start it and keep it running:
 
 ```powershell
@@ -331,7 +353,7 @@ Minimise the window and it moves to the tray, beside the clock. Windows may put 
 
 ## Loopback test
 
-Wire two adapters to the same bus, with 120 Ω at both ends, and start both interfaces. The test transmits with IDs 0x701 and 0x702, so use it only where those are free.
+Wire two adapters to the same bus, with 120 Ω at both ends, and start both interfaces. The test transmits with IDs 0x701 and 0x702, so use it only where those are free. The same form is on the **Loopback test** tab of Virtual CAN Manager.
 
 ```powershell
 vcantest loopback --bidirectional --report results.json
@@ -341,7 +363,9 @@ The exit code is 0 when the test passed, 1 when it failed and 2 when it could no
 
 Only frames that arrive through the opposite adapter count. Latency is measured by the computer and includes both USB transfers.
 
-![A passed loopback test between can0 and can1](docs/screenshots/loopback-test.png)
+![A passed loopback test between simulated can0 and can1 on Windows](docs/screenshots/loopback-test.png)
+
+![The Linux loopback test form, set to send between can0 and can1](docs/screenshots/linux-loopback.png)
 
 ## Good to know
 
