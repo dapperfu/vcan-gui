@@ -24,6 +24,16 @@ pub fn free_port() -> u16 {
     listener.local_addr().unwrap().port()
 }
 
+/// True when the test should return because Linux cannot create kernel `vcan` devices.
+pub fn skip_without_kernel() -> bool {
+    if vcan_broker::kernel_ready() {
+        false
+    } else {
+        eprintln!("skipping: Linux virtual interfaces need CAP_NET_ADMIN");
+        true
+    }
+}
+
 /// A broker with `vcan0` to `vcan9`.
 pub fn start_broker() -> SocketAddr {
     let (address, ready) = std::sync::mpsc::channel();
