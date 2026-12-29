@@ -4107,6 +4107,7 @@ dependencies = [
  "vcan-core",
  "vcan-gs-usb",
  "vcan-protocol",
+ "vcan-socketcan",
 ]
 
 [[package]]
