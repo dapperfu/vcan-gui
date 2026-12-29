@@ -9,7 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use common::{WAIT, connect, peer, received, start};
+use common::{WAIT, connect, peer, received, skip_without_kernel, start};
 use vcan_client::{Control, protocol::control::Command};
 use vcan_core::{CanFrame, FrameFlags};
 use vcan_gateway::gateway::Config;
@@ -169,6 +169,9 @@ const FD: u32 = 1 << 8;
 
 #[test]
 fn every_interface_is_listed() {
+    if skip_without_kernel() {
+        return;
+    }
     let mut stream = server(start());
     stream.write_all(&[1, 0x11, 0x80, 5, 0, 0, 0, 0]).unwrap();
     let mut bytes = Vec::new();
@@ -180,6 +183,9 @@ fn every_interface_is_listed() {
 
 #[test]
 fn windows_finds_a_winusb_device() {
+    if skip_without_kernel() {
+        return;
+    }
     let mut usb = Usb::plug(start(), "vcan3");
     let device = usb.control_in(0x80, 6, 0x0100, 0, 64).unwrap();
     assert_eq!(
@@ -217,6 +223,9 @@ fn windows_finds_a_winusb_device() {
 
 #[test]
 fn frames_pass_both_ways_and_own_frames_are_echoed() {
+    if skip_without_kernel() {
+        return;
+    }
     let config = start();
     let mut usb = Usb::plug(config, "vcan1");
     usb.start(TIMESTAMPS);
@@ -255,6 +264,9 @@ fn frames_pass_both_ways_and_own_frames_are_echoed() {
 
 #[test]
 fn fd_frames_need_a_tool_that_enabled_fd() {
+    if skip_without_kernel() {
+        return;
+    }
     let config = start();
     let (mut sender, _receiver, id) = peer(config, "vcan1");
     let fd = CanFrame::new(1, FrameFlags::FD | FrameFlags::BRS, &[5; 64]).unwrap();
@@ -275,6 +287,9 @@ fn fd_frames_need_a_tool_that_enabled_fd() {
 
 #[test]
 fn stopped_interface_reads_as_bus_off() {
+    if skip_without_kernel() {
+        return;
+    }
     let config = start();
     let stop = Command::Stop {
         interface: "vcan1".into(),
@@ -301,6 +316,9 @@ fn stopped_interface_reads_as_bus_off() {
 
 #[test]
 fn an_adapter_is_plugged_in_once() {
+    if skip_without_kernel() {
+        return;
+    }
     let config = start();
     let usb = Usb::plug(config, "vcan1");
     assert_eq!(import(&mut server(config), "vcan1"), 2);
@@ -315,6 +333,9 @@ fn an_adapter_is_plugged_in_once() {
 
 #[test]
 fn waiting_reads_can_be_cancelled() {
+    if skip_without_kernel() {
+        return;
+    }
     let mut usb = Usb::plug(start(), "vcan1");
     let waiting = usb.submit(true, 1, 128, [0; 8], &[]);
     for expected in [UNLINKED, 0] {
@@ -334,6 +355,9 @@ fn waiting_reads_can_be_cancelled() {
 
 #[test]
 fn unsupported_requests_stall() {
+    if skip_without_kernel() {
+        return;
+    }
     let mut usb = Usb::plug(start(), "vcan1");
     assert_eq!(usb.control_in(VENDOR_IN, 99, 0, 0, 4), Err(STALLED));
     assert_eq!(
