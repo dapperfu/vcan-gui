@@ -380,6 +380,10 @@ mod tests {
 
     #[tokio::test]
     async fn bindings_and_virtual_interfaces_survive_a_restart() {
+        if !crate::kernel_ready() {
+            eprintln!("skipping: Linux virtual interfaces need CAP_NET_ADMIN");
+            return;
+        }
         let path = std::env::temp_dir().join(format!("vcan-broker-{}.toml", std::process::id()));
         let _ = std::fs::remove_file(&path);
         let broker = Broker::new(Settings::load(&path).unwrap(), Some(path.clone()));
