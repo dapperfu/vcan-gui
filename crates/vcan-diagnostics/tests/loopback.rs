@@ -17,6 +17,15 @@ use vcan_broker::{
 use vcan_core::config::{BackendKind, PhysicalConfig, Settings};
 use vcan_diagnostics::{DirectionReport, LoopbackConfig, LoopbackError, Report, run};
 
+fn skip_without_kernel() -> bool {
+    if vcan_broker::kernel_ready() {
+        false
+    } else {
+        eprintln!("skipping: Linux virtual interfaces need CAP_NET_ADMIN");
+        true
+    }
+}
+
 fn bench() -> (SocketAddr, SimWires) {
     let sim = |name: &str, channel| PhysicalConfig {
         backend: BackendKind::Sim,
@@ -58,6 +67,9 @@ fn execute(address: SocketAddr, config: &LoopbackConfig) -> Result<Report, Loopb
 
 #[test]
 fn a_clean_wire_passes_and_is_labelled_simulated() {
+    if skip_without_kernel() {
+        return;
+    }
     let (address, _) = bench();
     let report = execute(address, &quick()).unwrap();
     assert!(report.passed, "{:?}", report.failures);
@@ -89,6 +101,9 @@ fn faulty(faults: Faults, counter: fn(&DirectionReport) -> u64) -> u64 {
 
 #[test]
 fn lost_frames_fail_the_test() {
+    if skip_without_kernel() {
+        return;
+    }
     let faults = Faults {
         drop_every: 100,
         ..Faults::default()
@@ -98,6 +113,9 @@ fn lost_frames_fail_the_test() {
 
 #[test]
 fn repeated_frames_fail_the_test() {
+    if skip_without_kernel() {
+        return;
+    }
     let faults = Faults {
         duplicate_every: 100,
         ..Faults::default()
@@ -107,6 +125,9 @@ fn repeated_frames_fail_the_test() {
 
 #[test]
 fn damaged_frames_fail_the_test() {
+    if skip_without_kernel() {
+        return;
+    }
     let faults = Faults {
         corrupt_every: 100,
         ..Faults::default()
@@ -116,6 +137,9 @@ fn damaged_frames_fail_the_test() {
 
 #[test]
 fn refuses_pairs_that_prove_nothing() {
+    if skip_without_kernel() {
+        return;
+    }
     let (address, _) = bench();
     for (a, b) in [("vcan0", "vcan1"), ("can0", "can0"), ("can0", "can9")] {
         let config = LoopbackConfig {
@@ -130,6 +154,9 @@ fn refuses_pairs_that_prove_nothing() {
 
 #[test]
 fn cancelling_stops_early_and_never_passes() {
+    if skip_without_kernel() {
+        return;
+    }
     let (address, _) = bench();
     let cancel = AtomicBool::new(false);
     let config = LoopbackConfig {
@@ -148,6 +175,9 @@ fn cancelling_stops_early_and_never_passes() {
 
 #[test]
 fn a_frame_lost_in_an_adapter_does_not_delay_the_others() {
+    if skip_without_kernel() {
+        return;
+    }
     let (address, wires) = bench();
     wires.set_faults(Faults {
         swallow_every: 300,
