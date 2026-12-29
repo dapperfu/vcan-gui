@@ -19,6 +19,14 @@ build:
 win:
 	sh packaging/win.sh
 
+# Reference: plans/20261229_182104_linux-socketcan-gui.md
+.PHONY: deb deb-test
+deb:
+	sh packaging/deb.sh
+
+deb-test:
+	sh packaging/deb-name-test.sh
+
 # Purpose: Build docs/index.html from README.md.
 PYTHON ?= python
 .PHONY: docs
