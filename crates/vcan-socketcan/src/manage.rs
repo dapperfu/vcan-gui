@@ -268,6 +268,11 @@ fn require_admin() -> Result<(), CanError> {
     }
 }
 
+/// True when this process can create, rename and bring up kernel CAN interfaces.
+pub fn can_manage() -> bool {
+    has_net_admin()
+}
+
 fn has_net_admin() -> bool {
     let Ok(status) = std::fs::read_to_string("/proc/self/status") else {
         return false;
