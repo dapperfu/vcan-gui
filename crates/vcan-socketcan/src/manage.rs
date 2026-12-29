@@ -158,9 +158,12 @@ async fn configure_physical(name: &str, config: &PhysicalConfig) -> Result<(), C
         iface
             .set_ctrlmode(CanCtrlMode::ListenOnly, config.listen_only)
             .map_err(nl_error)?;
-        iface
-            .set_restart_ms(config.restart_ms as u32)
-            .map_err(nl_error)?;
+        /*
+         * Purpose: Ask the kernel to restart after bus-off when the adapter allows it.
+         * Rationale: Some drivers, including gs_usb, reject restart-ms. The broker still restarts from its own timer.
+         * Reference: plans/20261229_182104_linux-socketcan-gui.md
+         */
+        let _ = iface.set_restart_ms(config.restart_ms as u32);
         Ok(())
     })
     .await
