@@ -175,8 +175,8 @@ fn announce(config: Config, list: &[InterfaceInfo]) {
         send(group_address(group), GVRET_ANNOUNCE, &GVRET_BEACON);
     }
     let address = SocketAddr::from((Ipv4Addr::LOCALHOST, config.socketcand_port));
-    for item in list {
-        let beacon = socketcand::beacon(&item.name, address);
+    let names = list.iter().map(|item| item.name.as_str());
+    for beacon in socketcand::beacons(names, address) {
         send(Ipv4Addr::LOCALHOST, SOCKETCAND_ANNOUNCE, beacon.as_bytes());
     }
 }

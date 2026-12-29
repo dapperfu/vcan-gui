@@ -176,12 +176,33 @@ pub fn connection(interface: &str, address: SocketAddr) -> String {
     format!("{interface}@{SERVER} (can://{address})")
 }
 
-/// The announcement that puts an interface in a tool's list of servers.
-pub fn beacon(interface: &str, address: SocketAddr) -> String {
-    format!(
-        "<CANBeacon name=\"{SERVER}\" type=\"SocketCAN\" description=\"vcan-rs interface\">\
-         <URL>can://{address}</URL><Bus name=\"{interface}\"/></CANBeacon>"
-    )
+/// Longest announcement. python-can reads at most 1024 bytes, and on Windows its search fails on a longer one.
+const MAX_BEACON: usize = 1024;
+
+/// Purpose: The announcements that put the interfaces in a tool's list of servers.
+/// Rationale: python-can stops at the first announcement, so it finds only the interfaces named there.
+/// Constraints: Interfaces that do not fit follow in further announcements, which python-can does not see.
+pub fn beacons<'a>(
+    interfaces: impl IntoIterator<Item = &'a str>,
+    address: SocketAddr,
+) -> Vec<String> {
+    const END: &str = "</CANBeacon>";
+    let start = format!(
+        "<CANBeacon name=\"{SERVER}\" type=\"SocketCAN\" description=\"vcan-rs interfaces\">\
+         <URL>can://{address}</URL>"
+    );
+    let mut beacons: Vec<String> = Vec::new();
+    for interface in interfaces {
+        let bus = format!("<Bus name=\"{interface}\"/>");
+        match beacons.last_mut() {
+            Some(last) if last.len() + bus.len() + END.len() <= MAX_BEACON => last.push_str(&bus),
+            _ => beacons.push(format!("{start}{bus}")),
+        }
+    }
+    for beacon in &mut beacons {
+        beacon.push_str(END);
+    }
+    beacons
 }
 
 #[cfg(test)]
@@ -302,5 +323,34 @@ mod tests {
         let address = SocketAddr::from(([127, 0, 0, 1], 29537));
         let expected = "vcan0@vcan-rs (can://127.0.0.1:29537)";
         assert_eq!(connection("vcan0", address), expected);
+    }
+
+    #[test]
+    fn one_beacon_names_every_interface() {
+        let address = SocketAddr::from(([127, 0, 0, 1], 29537));
+        let expected = "<CANBeacon name=\"vcan-rs\" type=\"SocketCAN\" description=\"vcan-rs interfaces\">\
+                        <URL>can://127.0.0.1:29537</URL>\
+                        <Bus name=\"can0\"/><Bus name=\"can1\"/><Bus name=\"vcan0\"/></CANBeacon>";
+        assert_eq!(beacons(["can0", "can1", "vcan0"], address), [expected]);
+        assert!(beacons([], address).is_empty());
+    }
+
+    #[test]
+    fn long_beacons_are_split() {
+        let address = SocketAddr::from(([127, 0, 0, 1], 29537));
+        // The longest name that the broker accepts has 15 characters.
+        let names: Vec<_> = (0..100)
+            .map(|number| format!("interface-{number:05}"))
+            .collect();
+        let beacons = beacons(names.iter().map(String::as_str), address);
+        assert!(beacons.len() > 1);
+        let mut found = Vec::new();
+        for beacon in &beacons {
+            assert!(beacon.len() <= MAX_BEACON, "{}", beacon.len());
+            assert!(beacon.starts_with("<CANBeacon ") && beacon.ends_with("</CANBeacon>"));
+            let buses = beacon.split("<Bus name=\"").skip(1);
+            found.extend(buses.map(|bus| bus.split('"').next().unwrap()));
+        }
+        assert_eq!(found, names);
     }
 }
