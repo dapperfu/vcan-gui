@@ -1,0 +1,17 @@
+[package]
+name = "vcan-socketcan"
+description = "Linux SocketCAN discovery, netlink setup and frame transfer for vcan-rs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+futures = "0.3"
+rtnetlink = "0.24"
+socketcan = { version = "4", default-features = false, features = ["netlink", "tokio"] }
+tokio.workspace = true
+vcan-core.workspace = true
+
+[lints]
+workspace = true
