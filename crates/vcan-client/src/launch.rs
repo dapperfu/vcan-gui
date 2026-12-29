@@ -67,6 +67,16 @@ pub fn spawn_beside(
         const HIGH_PRIORITY_CLASS: u32 = 0x0000_0080;
         process.creation_flags(CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW | HIGH_PRIORITY_CLASS);
     }
+    /*
+     * Purpose: Keep the broker alive after the GUI or CLI exits.
+     * Rationale: A child in the caller's process group would receive the same hangup.
+     * Reference: plans/20261229_182104_linux-socketcan-gui.md
+     */
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        process.process_group(0);
+    }
     process.spawn()
 }
 
