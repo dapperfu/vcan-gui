@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Virtual CAN Manager
+Comment=Bind, start, stop and test CAN interfaces
+Exec=vcan-gui
+Icon=vcan-gui
+Terminal=false
+Categories=Development;Electronics;
