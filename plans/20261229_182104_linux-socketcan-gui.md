@@ -94,7 +94,7 @@ This machine already has `can0`/`can1` (CANable serials `0049001D4E5651172037343
 
 - [x] T01 Add vcan-socketcan: list kernel CAN adapters, netlink create/rename/up/down/bitrate, raw socket Link
 - [ ] T02 Broker uses SocketCAN on Linux: bind by serial, rename on start, kernel vcan, frame bridge, restore/cleanup, CAP_NET_ADMIN errors
-- [ ] T03 Make vcan-gui compile and match Windows on Linux: tray, CAN devices tab, SocketCAN CAN-tools note
+- [x] T03 Make vcan-gui compile and match Windows on Linux: tray, CAN devices tab, SocketCAN CAN-tools note
 - [ ] T04 Linux scan in vcanctl, Unix broker detach, keep socketcand gateway
 - [ ] T05 Linux tests for vcan bridge and, if the bus is wired, two-adapter loopback
 - [ ] T06 Debian package with provenance filename tests, README and docs for Linux SocketCAN

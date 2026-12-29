@@ -45,7 +45,9 @@ pub enum Action {
     StartGateway,
     StopGateway,
     /// Plug in the simulated adapters of these interfaces.
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
     Attach(Vec<String>),
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
     Detach(Vec<String>),
     /// Put this text on the clipboard.
     Copy(String),
@@ -58,7 +60,7 @@ impl Action {
             Self::StartBroker => "Start broker".into(),
             Self::StopBroker => "Stop broker".into(),
             Self::RestartBroker => "Restart broker".into(),
-            Self::Scan => "Scan USB devices".into(),
+            Self::Scan => scan_label().into(),
             Self::RunLoopback(_) => "Run loopback test".into(),
             Self::CancelLoopback => "Cancel loopback test".into(),
             Self::Export(_) => "Export report".into(),
@@ -171,7 +173,7 @@ impl View {
             ui.horizontal(|ui| {
                 for (tab, name) in [
                     (Tab::Dashboard, "Dashboard"),
-                    (Tab::Devices, "USB devices"),
+                    (Tab::Devices, devices_tab()),
                     (Tab::Tools, "CAN tools"),
                     (Tab::Loopback, "Loopback test"),
                     (Tab::Log, "Log"),
@@ -237,7 +239,7 @@ impl View {
         if physical.is_empty() {
             ui.horizontal(|ui| {
                 ui.label("No adapter is bound to an interface name yet.");
-                if ui.button("Show USB devices").clicked() {
+                if ui.button(show_devices_label()).clicked() {
                     self.tab = Tab::Devices;
                 }
             });
@@ -254,31 +256,20 @@ impl View {
     }
 
     fn devices(&mut self, ui: &mut Ui, snapshot: &Snapshot, actions: &mut Vec<Action>) {
-        if ui.button("Scan USB devices").clicked() {
+        if ui.button(scan_label()).clicked() {
             actions.push(Action::Scan);
         }
         ui.add_space(8.0);
         let devices = match &snapshot.devices {
             None => return,
             Some(devices) if devices.is_empty() => {
-                ui.label("No GS-USB adapter is connected.");
+                ui.label(no_adapter_label());
                 return;
             }
             Some(devices) => devices,
         };
         table(ui, "devices").show(ui, |ui| {
-            header(
-                ui,
-                &[
-                    "Adapter",
-                    "Serial",
-                    "Interface",
-                    "",
-                    "Capabilities",
-                    "USB ID",
-                    "Port",
-                ],
-            );
+            header(ui, device_columns());
             for device in devices {
                 ui.label(device.product.as_deref().unwrap_or("GS-USB adapter"));
                 ui.monospace(device.serial.as_deref().unwrap_or("none"));
@@ -307,6 +298,11 @@ impl View {
                     device.vendor_id, device.product_id
                 ));
                 ui.monospace(&device.port);
+                #[cfg(target_os = "linux")]
+                {
+                    ui.monospace(device.kernel_name.as_deref().unwrap_or("-"));
+                    ui.label(device.driver.as_deref().unwrap_or("-"));
+                }
                 ui.end_row();
             }
         });
@@ -453,6 +449,10 @@ impl Binding {
             .as_ref()
             .map_or(0, |broker| next_free(broker, "can"));
         let mut config = PhysicalConfig::new(format!("can{next}"));
+        #[cfg(target_os = "linux")]
+        {
+            config.backend = vcan_core::config::BackendKind::SocketCan;
+        }
         config.serial.clone_from(&device.serial);
         // The port path is needed only when the serial number does not tell adapters apart.
         let twins = devices.iter().filter(|other| other.serial == device.serial);
@@ -683,51 +683,61 @@ fn tools(ui: &mut Ui, snapshot: &Snapshot, actions: &mut Vec<Action>) {
     };
 
     ui.add_space(12.0);
-    ui.heading("Simulated USB adapters");
-    ui.label("Tools for candleLight (gs_usb) adapters, such as CANgaroo, find each attached interface as a USB adapter.");
-    if !snapshot.adapter_driver {
-        ui.horizontal_wrapped(|ui| {
-            ui.colored_label(AMBER, "The usbip-win2 driver is not installed. Get it from");
-            ui.hyperlink("https://github.com/vadimgrn/usbip-win2");
-        });
-        return;
+    #[cfg(target_os = "linux")]
+    {
+        let _ = broker;
+        ui.heading("SocketCAN");
+        ui.label("Started interfaces are already SocketCAN devices. candump, python-can with interface=\"socketcan\", and other Linux CAN tools can open them by name.");
+        ui.weak("The gateway still offers the same interfaces over socketcand.");
     }
-    let (attached, detached): (Vec<_>, Vec<_>) = broker
-        .interfaces
-        .iter()
-        .map(|item| item.name.clone())
-        .partition(|name| status.attached.contains(name));
-    ui.horizontal(|ui| {
-        for (label, names, action) in [
-            ("Attach all", detached, Action::Attach as fn(_) -> _),
-            ("Detach all", attached, Action::Detach),
-        ] {
-            let button = ui.add_enabled(ready && !names.is_empty(), Button::new(label));
-            if button.clicked() {
-                actions.push(action(names));
-            }
+    #[cfg(not(target_os = "linux"))]
+    {
+        ui.heading("Simulated USB adapters");
+        ui.label("Tools for candleLight (gs_usb) adapters, such as CANgaroo, find each attached interface as a USB adapter.");
+        if !snapshot.adapter_driver {
+            ui.horizontal_wrapped(|ui| {
+                ui.colored_label(AMBER, "The usbip-win2 driver is not installed. Get it from");
+                ui.hyperlink("https://github.com/vadimgrn/usbip-win2");
+            });
+            return;
         }
-    });
-    ui.add_space(4.0);
-    table(ui, "adapters").show(ui, |ui| {
-        header(ui, &["Interface", "State", "USB adapter", ""]);
-        for item in &broker.interfaces {
-            ui.strong(&item.name);
-            dotted(ui, state_color(item.state), &item.state.to_string());
-            let plugged = status.attached.contains(&item.name);
-            let (text, label, action) = if plugged {
-                ("attached", "Detach", Action::Detach as fn(_) -> _)
-            } else {
-                ("not attached", "Attach", Action::Attach as fn(_) -> _)
-            };
-            ui.label(text);
-            if ui.add_enabled(ready, Button::new(label)).clicked() {
-                actions.push(action(vec![item.name.clone()]));
+        let (attached, detached): (Vec<_>, Vec<_>) = broker
+            .interfaces
+            .iter()
+            .map(|item| item.name.clone())
+            .partition(|name| status.attached.contains(name));
+        ui.horizontal(|ui| {
+            for (label, names, action) in [
+                ("Attach all", detached, Action::Attach as fn(_) -> _),
+                ("Detach all", attached, Action::Detach),
+            ] {
+                let button = ui.add_enabled(ready && !names.is_empty(), Button::new(label));
+                if button.clicked() {
+                    actions.push(action(names));
+                }
             }
-            ui.end_row();
-        }
-    });
-    ui.weak("A stopped interface appears in a tool as bus-off. Let the tool search for devices again after a change.");
+        });
+        ui.add_space(4.0);
+        table(ui, "adapters").show(ui, |ui| {
+            header(ui, &["Interface", "State", "USB adapter", ""]);
+            for item in &broker.interfaces {
+                ui.strong(&item.name);
+                dotted(ui, state_color(item.state), &item.state.to_string());
+                let plugged = status.attached.contains(&item.name);
+                let (text, label, action) = if plugged {
+                    ("attached", "Detach", Action::Detach as fn(_) -> _)
+                } else {
+                    ("not attached", "Attach", Action::Attach as fn(_) -> _)
+                };
+                ui.label(text);
+                if ui.add_enabled(ready, Button::new(label)).clicked() {
+                    actions.push(action(vec![item.name.clone()]));
+                }
+                ui.end_row();
+            }
+        });
+        ui.weak("A stopped interface appears in a tool as bus-off. Let the tool search for devices again after a change.");
+    }
 }
 
 fn broker_bar(ui: &mut Ui, snapshot: &Snapshot, actions: &mut Vec<Action>) {
@@ -1095,6 +1105,69 @@ fn show_report(ui: &mut Ui, report: &Report) {
     }
 }
 
+/// Purpose: Name the devices tab for the adapters this operating system lists.
+/// Reference: plans/20261229_182104_linux-socketcan-gui.md
+fn devices_tab() -> &'static str {
+    if cfg!(target_os = "linux") {
+        "CAN devices"
+    } else {
+        "USB devices"
+    }
+}
+
+fn scan_label() -> &'static str {
+    if cfg!(target_os = "linux") {
+        "Scan CAN devices"
+    } else {
+        "Scan USB devices"
+    }
+}
+
+fn show_devices_label() -> &'static str {
+    if cfg!(target_os = "linux") {
+        "Show CAN devices"
+    } else {
+        "Show USB devices"
+    }
+}
+
+fn no_adapter_label() -> &'static str {
+    if cfg!(target_os = "linux") {
+        "No CAN adapter is connected."
+    } else {
+        "No GS-USB adapter is connected."
+    }
+}
+
+fn device_columns() -> &'static [&'static str] {
+    #[cfg(target_os = "linux")]
+    {
+        &[
+            "Adapter",
+            "Serial",
+            "Interface",
+            "",
+            "Capabilities",
+            "USB ID",
+            "Port",
+            "Kernel",
+            "Driver",
+        ]
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        &[
+            "Adapter",
+            "Serial",
+            "Interface",
+            "",
+            "Capabilities",
+            "USB ID",
+            "Port",
+        ]
+    }
+}
+
 fn histogram(ui: &mut Ui, direction: &DirectionReport) {
     let most = direction.latency_histogram.iter().max().copied();
     let most = most.unwrap_or(0).max(1);
@@ -1348,6 +1421,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(target_os = "linux"))]
     #[test]
     fn adapters_are_attached_one_by_one_or_together() {
         let mut harness = window(Tab::Tools, gateway(&[]));
@@ -1359,6 +1433,7 @@ mod tests {
         assert_eq!(sent(&mut harness, "Attach all"), ["Attach vcan0"]);
     }
 
+    #[cfg(not(target_os = "linux"))]
     #[test]
     fn adapters_of_another_broker_or_without_a_driver_are_not_offered() {
         let mut other = gateway(&[]);
@@ -1370,6 +1445,26 @@ mod tests {
             assert!(harness.query_by_label("Attach all").is_none());
             assert!(harness.query_by_label("Stop gateway").is_some());
         }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_tools_keep_the_gateway_and_explain_socketcan() {
+        let mut harness = window(Tab::Tools, gateway(&[]));
+        assert_eq!(sent(&mut harness, "Stop gateway"), ["Stop gateway"]);
+        assert!(
+            harness
+                .query_by_label_contains("already SocketCAN devices")
+                .is_some()
+        );
+        assert!(harness.query_by_label("Attach all").is_none());
+        let harness = window(Tab::Devices, {
+            let mut snapshot = running(Vec::new());
+            snapshot.devices = Some(Vec::new());
+            snapshot
+        });
+        assert!(harness.query_by_label("CAN devices").is_some());
+        assert!(harness.query_by_label("Scan CAN devices").is_some());
     }
 
     #[test]
