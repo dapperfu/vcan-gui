@@ -35,22 +35,31 @@ fn held() -> MutexGuard<'static, BTreeMap<String, Held>> {
 /// Prepares a physical adapter: down, rename to the bound name, set timing, up.
 pub async fn prepare_physical(config: &PhysicalConfig, kernel_name: &str) -> Result<String, CanError> {
     require_admin()?;
-    if exists(&config.name) && config.name != kernel_name {
+    let original = held()
+        .get(&config.name)
+        .map(|item| item.original.clone())
+        .unwrap_or_else(|| kernel_name.to_owned());
+    if exists(&config.name) && config.name != kernel_name && !held().contains_key(&config.name) {
         return Err(CanError::Open(format!(
             "{} is already used by another network interface",
             config.name
         )));
     }
-    bring_down(kernel_name).await?;
-    if kernel_name != config.name {
-        rename(kernel_name, &config.name).await?;
+    let current = if exists(kernel_name) {
+        kernel_name.to_owned()
+    } else {
+        config.name.clone()
+    };
+    bring_down(&current).await?;
+    if current != config.name {
+        rename(&current, &config.name).await?;
     }
     configure_physical(&config.name, config).await?;
     bring_up(&config.name).await?;
     held().insert(
         config.name.clone(),
         Held {
-            original: kernel_name.to_owned(),
+            original,
             current: config.name.clone(),
             created: false,
         },
@@ -61,7 +70,9 @@ pub async fn prepare_physical(config: &PhysicalConfig, kernel_name: &str) -> Res
 /// Creates a kernel `vcan` when needed and brings it up.
 pub async fn prepare_virtual(name: &str) -> Result<String, CanError> {
     require_admin()?;
-    let created = if exists(name) {
+    let created = if let Some(existing) = held().get(name) {
+        existing.created
+    } else if exists(name) {
         if !is_virtual_name(name) {
             return Err(CanError::Open(format!(
                 "{name} exists and is not a virtual CAN interface"
