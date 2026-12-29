@@ -10,7 +10,7 @@ use std::{
 };
 
 use futures::TryStreamExt;
-use rtnetlink::{LinkVcan, packet_route::link::LinkAttribute};
+use rtnetlink::{LinkUnspec, LinkVcan, packet_route::link::LinkAttribute};
 use socketcan::nl::{CanCtrlMode, CanInterface, Mtu};
 use vcan_core::{CanError, config::PhysicalConfig};
 
@@ -219,17 +219,26 @@ async fn bring_down(name: &str) -> Result<(), CanError> {
 }
 
 async fn set_up(name: &str, up: bool) -> Result<(), CanError> {
-    let name = name.to_owned();
-    tokio::task::spawn_blocking(move || {
-        let iface = CanInterface::open(&name).map_err(nl_error)?;
-        if up {
-            iface.bring_up().map_err(nl_error)
-        } else {
-            iface.bring_down().map_err(nl_error)
-        }
-    })
-    .await
-    .map_err(|error| CanError::Open(error.to_string()))?
+    /*
+     * Purpose: Bring a CAN interface up or down and wait for the kernel ACK.
+     * Rationale: Physical gs_usb links emit extra netlink messages, and the SocketCAN helper then reports a missing ACK even when the change succeeded.
+     * Reference: plans/20261229_182104_linux-socketcan-gui.md
+     */
+    let (connection, handle, _) = rtnetlink::new_connection().map_err(io_open)?;
+    tokio::spawn(connection);
+    let index = index_of(&handle, name).await?;
+    let message = if up {
+        LinkUnspec::new_with_index(index).up().build()
+    } else {
+        LinkUnspec::new_with_index(index).down().build()
+    };
+    handle
+        .link()
+        .change(message)
+        .execute()
+        .await
+        .map_err(|error| map_netlink(name, error))?;
+    Ok(())
 }
 
 async fn index_of(handle: &rtnetlink::Handle, name: &str) -> Result<u32, CanError> {
