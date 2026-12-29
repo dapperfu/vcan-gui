@@ -321,6 +321,17 @@ impl Broker {
             interface.stop().await;
         }
     }
+
+    /// Restores kernel names and deletes `vcan` devices this broker created.
+    /// Purpose: Undo Linux SocketCAN names and created virtual devices when the broker exits.
+    /// Rationale: Stop keeps the bound name, so only unbind and shutdown restore the kernel.
+    /// Reference: plans/20261229_182104_linux-socketcan-gui.md
+    pub async fn release_kernel(&self) {
+        #[cfg(target_os = "linux")]
+        if let Err(error) = vcan_socketcan::shutdown().await {
+            warn!(%error, "could not release SocketCAN interfaces");
+        }
+    }
 }
 
 /// Purpose: List adapters with the backend this operating system uses.
@@ -350,14 +361,6 @@ async fn restore_kernel(name: &str) {
     }
     #[cfg(not(target_os = "linux"))]
     let _ = name;
-}
-
-/// Restores kernel names and deletes `vcan` devices this broker created.
-pub async fn release_kernel(&self) {
-    #[cfg(target_os = "linux")]
-    if let Err(error) = vcan_socketcan::shutdown().await {
-        warn!(%error, "could not release SocketCAN interfaces");
-    }
 }
 
 #[cfg(test)]
