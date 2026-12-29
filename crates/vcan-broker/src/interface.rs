@@ -113,14 +113,18 @@ impl Interface {
         if self.state().is_running() {
             return Ok(());
         }
-        let Some(config) = self.physical() else {
+        let physical = self.physical();
+        if physical.is_none() && !cfg!(target_os = "linux") {
             self.set_status(InterfaceState::Active, None);
             return Ok(());
-        };
+        }
         let mut status = self.status.subscribe();
         self.set_status(InterfaceState::Starting, None);
         let (stop, stopped) = oneshot::channel();
-        let task = tokio::spawn(supervise(self.clone(), config, stopped));
+        let task = match physical {
+            Some(config) => tokio::spawn(supervise(self.clone(), config, stopped)),
+            None => tokio::spawn(supervise_virtual(self.clone(), stopped)),
+        };
         self.lock().supervisor = Some((stop, task));
         let (state, detail) = status
             .wait_for(|(state, _)| *state != InterfaceState::Starting)
@@ -256,10 +260,7 @@ async fn supervise(
     let mut was_active = false;
     loop {
         // Opening is never cancelled halfway, because that could leave the controller running.
-        let opened = match config.backend {
-            BackendKind::GsUsb => vcan_gs_usb::open(&config).await,
-            BackendKind::Sim => interface.wires.open(&config),
-        };
+        let opened = open_physical(&interface, &config).await;
         let (state, detail, pause) = match opened {
             Ok(link) => {
                 was_active = true;
@@ -295,6 +296,61 @@ async fn supervise(
         tokio::select! {
             _ = &mut stop => return,
             () = sleep(pause) => {}
+        }
+    }
+}
+
+/// Purpose: Open a physical adapter with the backend that this operating system uses.
+/// Rationale: Linux keeps the kernel driver and opens SocketCAN. Windows still talks to GS-USB directly.
+/// Reference: plans/20261229_182104_linux-socketcan-gui.md
+async fn open_physical(interface: &Interface, config: &PhysicalConfig) -> Result<Link, CanError> {
+    match config.backend {
+        BackendKind::Sim => interface.wires.open(config),
+        BackendKind::GsUsb | BackendKind::SocketCan => {
+            #[cfg(target_os = "linux")]
+            {
+                vcan_socketcan::open(config).await
+            }
+            #[cfg(not(target_os = "linux"))]
+            {
+                if config.backend == BackendKind::SocketCan {
+                    Err(CanError::Open(
+                        "SocketCAN is only available on Linux".into(),
+                    ))
+                } else {
+                    vcan_gs_usb::open(config).await
+                }
+            }
+        }
+    }
+}
+
+/// Purpose: Keep a Linux virtual interface on a kernel `vcan` device.
+/// Rationale: Native tools open `vcan0` as a SocketCAN device, so the broker must create and share that device.
+/// Reference: plans/20261229_182104_linux-socketcan-gui.md
+async fn supervise_virtual(interface: Arc<Interface>, mut stop: oneshot::Receiver<()>) {
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = interface;
+        let _ = stop;
+        return;
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let opened = vcan_socketcan::open_virtual(&interface.name).await;
+        match opened {
+            Ok(link) => match run(&interface, link, &mut stop).await {
+                Ended::Stopped => {}
+                Ended::Lost(cause) => {
+                    interface.set_status(InterfaceState::Disconnected, Some(cause));
+                }
+                Ended::BusOff => {
+                    interface.set_status(InterfaceState::BusOff, None);
+                }
+            },
+            Err(error) => {
+                interface.set_status(InterfaceState::Fault, Some(error.to_string()));
+            }
         }
     }
 }
