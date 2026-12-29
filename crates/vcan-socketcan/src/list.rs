@@ -116,7 +116,7 @@ fn capabilities(name: &str) -> Result<Capabilities, String> {
     let supported = details.can.ctrl_mode_supported.unwrap_or(0);
     Ok(Capabilities {
         channels: 1,
-        clock_hz: details.can.clock.unwrap_or(0),
+        clock_hz: details.can.clock.map(|clock| clock.freq).unwrap_or(0),
         fd: supported & CanCtrlMode::Fd.mask() != 0,
         listen_only: supported & CanCtrlMode::ListenOnly.mask() != 0,
         loopback: supported & CanCtrlMode::Loopback.mask() != 0,
