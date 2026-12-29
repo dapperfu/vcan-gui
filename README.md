@@ -28,7 +28,7 @@ If only one program ever uses your adapter, you do not need vcan-rs.
 
 ```mermaid
 flowchart LR
-    savvy[SavvyCAN] -->|GVRET or socketcand| gateway
+    savvy[SavvyCAN] -->|socketcand| gateway
     python[python-can] -->|socketcand| gateway
     cangaroo[CANgaroo] -->|simulated USB adapter| gateway
     gateway[vcan-gateway] --> broker
@@ -188,14 +188,13 @@ Tools do not see the broker itself. `vcan-gateway` presents each interface in fo
 |---|---|---|
 | gs_usb (candleLight) USB adapters | One USB adapter for each attached interface, named `vcan-rs can0`, `vcan-rs vcan0` and so on | [usbip-win2](https://github.com/vadimgrn/usbip-win2) |
 | A socketcand server | Every interface by its own name, at `127.0.0.1` port 29537 | None |
-| A GVRET device on the network | Groups of four interfaces, as buses 0 to 3, at `127.0.0.1`, `127.0.0.2`, … port 23 | None |
 
 Choose by tool:
 
 | Tool | Use | State |
 |---|---|---|
 | python-can | socketcand | Tested, sending and receiving |
-| [SavvyCAN](#savvycan) | GVRET or socketcand | Built to match its source code. A full test in the tool is still open |
+| [SavvyCAN](#savvycan) | socketcand, classic CAN only | Built to match its source code. A full test in the tool is still open |
 | [CANgaroo](#cangaroo-and-other-gs_usb-tools) | Simulated USB adapter | Built to match its source code. A full test in the tool is still open |
 | CANape and other Vector tools | | Not yet. A link to Vector's virtual channels is in progress |
 
@@ -223,17 +222,9 @@ If your broker does not use port 29536, add its address to every command, for ex
 
 ### SavvyCAN
 
-SavvyCAN connects over the network, with no driver. The gateway announces its servers every two seconds on this computer, and SavvyCAN lists servers that announce themselves. You can also enter them by hand:
+SavvyCAN connects over the network with socketcand, with no driver. The gateway offers every bound adapter and every virtual interface, also those added while the gateway runs.
 
-| Connection type | Address | Interfaces |
-|---|---|---|
-| GVRET | `127.0.0.1` | The first four, as buses 0 to 3 |
-| GVRET | `127.0.0.2`, `127.0.0.3`, … | The next groups of four |
-| socketcand | `127.0.0.1`, port 29537 | Every interface, or only those named in the connection |
-
-For GVRET, physical interfaces come first, then virtual ones. With `can0`, `can1`, `vcan0`, `vcan1` and `vcan2`, bus 2 at `127.0.0.1` is `vcan0`, and bus 0 at `127.0.0.2` is `vcan2`. Restart the gateway after adding or removing interfaces, because that can move an interface to another group.
-
-socketcand offers every bound adapter and every virtual interface, also those added while the gateway runs. SavvyCAN lists them as one entry, for example `can0,can1,vcan0@vcan-rs (can://127.0.0.1:29537)`, which opens each as its own bus. To connect to only one:
+The gateway announces itself every two seconds on this computer. SavvyCAN then lists all interfaces as one entry, for example `can0,can1,vcan0@vcan-rs (can://127.0.0.1:29537)`, which opens each as its own bus. To connect to only one:
 
 1. Choose **Copy socketcand** beside the interface on the **Dashboard**. This copies, for example, `vcan0@vcan-rs (can://127.0.0.1:29537)`.
 2. In SavvyCAN's new connection window, choose **socketcand** and paste it as the bus. Keep the closing bracket, because SavvyCAN reads a wrong port without it.
@@ -291,11 +282,11 @@ The last line is a frame from another program. Only raw mode delivers frames, an
 ### What to expect
 
 - **Tools can transmit on real buses**, like any other client.
-- **Start the interface first.** A stopped interface appears in the tool as bus-off.
+- **Start the interface first.** A stopped interface appears as a USB adapter that is bus-off. Over socketcand it opens, but carries no frames.
 - **The bitrate stays as set in the broker.** The gateway logs a warning when a tool asks for another one.
 - **One program per simulated adapter.** Several programs can use the same interface over the network.
 - **Attach again** after a restart of the computer, the gateway or the broker, and after adding interfaces.
-- **CAN FD** frames are skipped for a gs_usb tool that did not enable CAN FD. In SavvyCAN, use GVRET for CAN FD.
+- **CAN FD** frames are skipped for a gs_usb tool that did not enable CAN FD. SavvyCAN does not support CAN FD over socketcand, so it does not show these frames.
 - **A fully loaded computer** can delay each frame by about 0.1 s.
 
 ## Tray icon

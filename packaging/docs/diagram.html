@@ -1,6 +1,6 @@
 <!-- Drawn by hand from this chart in README.md. When the chart changes, redraw the picture and update this copy.
 flowchart LR
-    savvy[SavvyCAN] -->|GVRET or socketcand| gateway
+    savvy[SavvyCAN] -->|socketcand| gateway
     python[python-can] -->|socketcand| gateway
     cangaroo[CANgaroo] -->|simulated USB adapter| gateway
     gateway[vcan-gateway] --> broker
@@ -23,6 +23,6 @@ flowchart LR
 <rect class=g x="820" y="30" width="130" height="60" rx="8"/><text class="w" x="885.0" y="57.0">can0</text><text class="s" x="885.0" y="76.0">CANable on USB</text>
 <rect class=g x="820" y="130" width="130" height="60" rx="8"/><text class="w" x="885.0" y="157.0">vcan0</text><text class="s" x="885.0" y="176.0">virtual bus</text>
 <rect x="130" y="238" width="360" height="54" rx="8"/><text x="310.0" y="262.0">vcan-gui, vcanctl, your client</text><text class="s" x="310.0" y="281.0">TCP port 29536</text>
-<text class="s" x="142" y="28" style="text-anchor:start">GVRET or socketcand</text>
+<text class="s" x="142" y="28" style="text-anchor:start">socketcand</text>
 <text class="s" x="142" y="102" style="text-anchor:start">socketcand</text>
 <text class="s" x="142" y="205" style="text-anchor:start">simulated USB adapter</text></svg></div>

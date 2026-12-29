@@ -153,7 +153,7 @@ footer{background:var(--navy);color:#dbe8f7;padding-block:28px;font-size:15px}
 <rect class=g x="820" y="30" width="130" height="60" rx="8"/><text class="w" x="885.0" y="57.0">can0</text><text class="s" x="885.0" y="76.0">CANable on USB</text>
 <rect class=g x="820" y="130" width="130" height="60" rx="8"/><text class="w" x="885.0" y="157.0">vcan0</text><text class="s" x="885.0" y="176.0">virtual bus</text>
 <rect x="130" y="238" width="360" height="54" rx="8"/><text x="310.0" y="262.0">vcan-gui, vcanctl, your client</text><text class="s" x="310.0" y="281.0">TCP port 29536</text>
-<text class="s" x="142" y="28" style="text-anchor:start">GVRET or socketcand</text>
+<text class="s" x="142" y="28" style="text-anchor:start">socketcand</text>
 <text class="s" x="142" y="102" style="text-anchor:start">socketcand</text>
 <text class="s" x="142" y="205" style="text-anchor:start">simulated USB adapter</text></svg></div>
 <div class="table"><table><thead><tr><th scope="col">Program</th><th scope="col">Purpose</th></tr></thead><tbody><tr><td><code>vcan-gui</code></td><td>Window to bind, start, stop and test interfaces, and to give other CAN tools access</td></tr>
@@ -249,11 +249,10 @@ vcantest loopback --interface-a sim0 --interface-b sim1 --count 100 --bidirectio
 <p>Tools do not see the broker itself. <code>vcan-gateway</code> presents each interface in forms that they already know, without changes to the tools:</p>
 <div class="table"><table><thead><tr><th scope="col">The tool looks for</th><th scope="col">It finds</th><th scope="col">Extra driver</th></tr></thead><tbody><tr><td>gs_usb (candleLight) USB adapters</td><td>One USB adapter for each attached interface, named <code>vcan-rs can0</code>, <code>vcan-rs vcan0</code> and so on</td><td><a href="https://github.com/vadimgrn/usbip-win2">usbip-win2</a></td></tr>
 <tr><td>A socketcand server</td><td>Every interface by its own name, at <code>127.0.0.1</code> port 29537</td><td>None</td></tr>
-<tr><td>A GVRET device on the network</td><td>Groups of four interfaces, as buses 0 to 3, at <code>127.0.0.1</code>, <code>127.0.0.2</code>, … port 23</td><td>None</td></tr>
 </tbody></table></div>
 <p>Choose by tool:</p>
 <div class="table"><table><thead><tr><th scope="col">Tool</th><th scope="col">Use</th><th scope="col">State</th></tr></thead><tbody><tr><td>python-can</td><td>socketcand</td><td>Tested, sending and receiving</td></tr>
-<tr><td><a href="#savvycan">SavvyCAN</a></td><td>GVRET or socketcand</td><td>Built to match its source code. A full test in the tool is still open</td></tr>
+<tr><td><a href="#savvycan">SavvyCAN</a></td><td>socketcand, classic CAN only</td><td>Built to match its source code. A full test in the tool is still open</td></tr>
 <tr><td><a href="#cangaroo-and-other-gs_usb-tools">CANgaroo</a></td><td>Simulated USB adapter</td><td>Built to match its source code. A full test in the tool is still open</td></tr>
 <tr><td>CANape and other Vector tools</td><td></td><td>Not yet. A link to Vector's virtual channels is in progress</td></tr>
 </tbody></table></div>
@@ -272,13 +271,8 @@ vcantest loopback --interface-a sim0 --interface-b sim1 --count 100 --bidirectio
 <p><code>vcan-gateway stop</code> ends it.</p>
 <p>If your broker does not use port 29536, add its address to every command, for example <code>vcan-gateway --broker 127.0.0.1:29600</code>.</p>
 <h3 id="savvycan">SavvyCAN</h3>
-<p>SavvyCAN connects over the network, with no driver. The gateway announces its servers every two seconds on this computer, and SavvyCAN lists servers that announce themselves. You can also enter them by hand:</p>
-<div class="table"><table><thead><tr><th scope="col">Connection type</th><th scope="col">Address</th><th scope="col">Interfaces</th></tr></thead><tbody><tr><td>GVRET</td><td><code>127.0.0.1</code></td><td>The first four, as buses 0 to 3</td></tr>
-<tr><td>GVRET</td><td><code>127.0.0.2</code>, <code>127.0.0.3</code>, …</td><td>The next groups of four</td></tr>
-<tr><td>socketcand</td><td><code>127.0.0.1</code>, port 29537</td><td>Every interface, or only those named in the connection</td></tr>
-</tbody></table></div>
-<p>For GVRET, physical interfaces come first, then virtual ones. With <code>can0</code>, <code>can1</code>, <code>vcan0</code>, <code>vcan1</code> and <code>vcan2</code>, bus 2 at <code>127.0.0.1</code> is <code>vcan0</code>, and bus 0 at <code>127.0.0.2</code> is <code>vcan2</code>. Restart the gateway after adding or removing interfaces, because that can move an interface to another group.</p>
-<p>socketcand offers every bound adapter and every virtual interface, also those added while the gateway runs. SavvyCAN lists them as one entry, for example <code>can0,can1,vcan0@vcan-rs (can://127.0.0.1:29537)</code>, which opens each as its own bus. To connect to only one:</p>
+<p>SavvyCAN connects over the network with socketcand, with no driver. The gateway offers every bound adapter and every virtual interface, also those added while the gateway runs.</p>
+<p>The gateway announces itself every two seconds on this computer. SavvyCAN then lists all interfaces as one entry, for example <code>can0,can1,vcan0@vcan-rs (can://127.0.0.1:29537)</code>, which opens each as its own bus. To connect to only one:</p>
 <ol>
 <li>Choose <strong>Copy socketcand</strong> beside the interface on the <strong>Dashboard</strong>. This copies, for example, <code>vcan0@vcan-rs (can://127.0.0.1:29537)</code>.</li>
 <li>In SavvyCAN's new connection window, choose <strong>socketcand</strong> and paste it as the bus. Keep the closing bracket, because SavvyCAN reads a wrong port without it.</li>
@@ -321,11 +315,11 @@ vcantest loopback --interface-a sim0 --interface-b sim1 --count 100 --bidirectio
 <h3 id="what-to-expect">What to expect</h3>
 <ul>
 <li><strong>Tools can transmit on real buses</strong>, like any other client.</li>
-<li><strong>Start the interface first.</strong> A stopped interface appears in the tool as bus-off.</li>
+<li><strong>Start the interface first.</strong> A stopped interface appears as a USB adapter that is bus-off. Over socketcand it opens, but carries no frames.</li>
 <li><strong>The bitrate stays as set in the broker.</strong> The gateway logs a warning when a tool asks for another one.</li>
 <li><strong>One program per simulated adapter.</strong> Several programs can use the same interface over the network.</li>
 <li><strong>Attach again</strong> after a restart of the computer, the gateway or the broker, and after adding interfaces.</li>
-<li><strong>CAN FD</strong> frames are skipped for a gs_usb tool that did not enable CAN FD. In SavvyCAN, use GVRET for CAN FD.</li>
+<li><strong>CAN FD</strong> frames are skipped for a gs_usb tool that did not enable CAN FD. SavvyCAN does not support CAN FD over socketcand, so it does not show these frames.</li>
 <li><strong>A fully loaded computer</strong> can delay each frame by about 0.1 s.</li>
 </ul>
 <h2 id="tray-icon">Tray icon</h2>
