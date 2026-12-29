@@ -98,8 +98,8 @@ footer{background:var(--navy);color:#dbe8f7;padding-block:28px;font-size:15px}
 </div></div></nav>
 <header id="top"><div class="wrap">
 <div><h1>Shared CAN interfaces for Windows</h1>
-<p>vcan-rs brings shared, named CAN interfaces to Windows, much like <code>can0</code> and <code>vcan0</code> on Linux. A background program, the broker, owns your CAN adapters and shares them, together with virtual CAN buses, between any number of programs. Existing tools connect through protocols they already support. Interfaces keep their names when adapters are unplugged or the computer restarts.</p>
-<p class="small">Version 0.1.0 supports GS-USB adapters such as CANable, and virtual interfaces. Linux is planned but not supported yet.</p>
+<p>vcan-rs brings shared, named CAN interfaces to Windows and Linux. A background program, the broker, owns your CAN adapters and shares them, together with virtual CAN buses, between any number of programs. Existing tools connect through protocols they already support. Interfaces keep their names when adapters are unplugged or the computer restarts.</p>
+<p class="small">Version 0.1.0 supports GS-USB adapters such as CANable, and virtual interfaces, on Windows and Linux. On Linux the broker uses the kernel SocketCAN drivers, so <code>candump</code>, <code>cansend</code> and python-can can open the same <code>can0</code> or <code>vcan0</code> at the same time.</p>
 <div class="cta"><a href="#first-use">Get started</a><a href="#how-existing-tools-see-the-interfaces">Connect your CAN tool</a></div></div>
 <figure><img src="screenshots/dashboard.png" width="1840" height="875" alt="The dashboard of Virtual CAN Manager with two physical and two virtual interfaces"><figcaption>The screenshots show a demo with simulated adapters.</figcaption></figure>
 </div></header>
@@ -108,6 +108,7 @@ footer{background:var(--navy);color:#dbe8f7;padding-block:28px;font-size:15px}
 <a href="#how-it-works">How it works</a>
 <a href="#build">Build</a>
 <a href="#windows-installer">Windows installer</a>
+<a href="#debian-package">Debian package</a>
 <a href="#prepare-an-adapter">Prepare an adapter</a>
 <a href="#first-use">First use</a>
 <a href="#examples">Examples</a>
@@ -163,11 +164,15 @@ footer{background:var(--navy);color:#dbe8f7;padding-block:28px;font-size:15px}
 <tr><td><code>vcantest</code></td><td>Loopback test between two adapters, for benches and CI</td></tr>
 </tbody></table></div>
 <h2 id="build">Build</h2>
-<p>Install Rust 1.95 or newer with the MSVC toolchain, then run:</p>
+<p>Install Rust 1.95 or newer. On Windows use the MSVC toolchain. Then run:</p>
 <div class="code"><pre tabindex="0"><code>make build
 </code></pre></div>
 <p>This puts all programs in <code>build</code>. Keep them in one folder, because they look for each other there. Stop programs that run from <code>build</code> before you build again, because Windows locks them.</p>
 <p><code>make</code> must be GNU make with a Unix shell, for example from <a href="https://www.msys2.org">MSYS2</a>, whose <code>usr\bin</code> folder must be on the search path. Without it, run <code>cargo build --release</code> and use the programs in <code>target\release</code>.</p>
+<p>On Linux the same <code>make build</code> works. The broker needs permission to manage kernel CAN interfaces. After a local build, either run <code>vcand</code> as root or grant the capability:</p>
+<div class="code"><pre tabindex="0"><code>sudo setcap cap_net_admin+ep build/vcand
+sudo modprobe vcan
+</code></pre></div>
 <p>After changing this guide, run <code>make docs</code>. It rebuilds the web version, <code>docs/index.html</code>, and needs Python 3.10 or newer. If Python has another name on your computer, use for example <code>make docs PYTHON=python3</code>.</p>
 <h2 id="windows-installer">Windows installer</h2>
 <div class="code"><pre tabindex="0"><code>make win
@@ -181,7 +186,15 @@ footer{background:var(--navy);color:#dbe8f7;padding-block:28px;font-size:15px}
 <li><strong>Without questions:</strong> <code>setup.exe /S /D=C:\folder</code>. The exit code is 2 when the programs are running or the folder cannot be written.</li>
 <li><strong>Not signed:</strong> Windows may warn about an unknown publisher.</li>
 </ul>
+<h2 id="debian-package">Debian package</h2>
+<div class="code"><pre tabindex="0"><code>make deb
+</code></pre></div>
+<p>This builds <code>build/vcan-rs[-tag]~gitYYYYMMDD.commit[.dirty].deb</code>. The tag is included only when that exact commit is tagged. Programs go to <code>/usr/bin</code>, and Virtual CAN Manager gets a desktop entry. The install script runs <code>setcap cap_net_admin+ep</code> on <code>vcand</code>.</p>
+<div class="code"><pre tabindex="0"><code>sudo apt install ./build/vcan-rs~gitYYYYMMDD.commit.deb
+</code></pre></div>
+<p>Load the virtual CAN module once if it is not already loaded: <code>sudo modprobe vcan</code>. <code>make deb-test</code> checks the filename rule.</p>
 <h2 id="prepare-an-adapter">Prepare an adapter</h2>
+<p>On Linux the kernel <code>gs_usb</code> driver already owns CANable and similar adapters. Leave that driver in place. The broker opens the kernel interface, for example <code>can0</code>.</p>
 <p>Windows needs the WinUSB driver for each adapter:</p>
 <ol>
 <li>Install the driver with <a href="https://zadig.akeo.ie">Zadig</a>. Choose <strong>Options &gt; List All Devices</strong>, then the adapter's <strong>Interface 0</strong>, then <strong>WinUSB</strong>.</li>
@@ -190,7 +203,7 @@ footer{background:var(--navy);color:#dbe8f7;padding-block:28px;font-size:15px}
 </ol>
 <p>If <code>vcanctl scan</code> still says that the driver is missing, unplug the adapter and plug it in again.</p>
 <h2 id="first-use">First use</h2>
-<p>In the window: open <strong>USB devices</strong>, choose <strong>Bind…</strong> for each adapter, then <strong>Start</strong> it on the <strong>Dashboard</strong>.</p>
+<p>In the window: open <strong>USB devices</strong> on Windows or <strong>CAN devices</strong> on Linux, choose <strong>Bind…</strong> for each adapter, then <strong>Start</strong> it on the <strong>Dashboard</strong>. On Linux a started interface is already a SocketCAN device with that name.</p>
 <p>From the command line:</p>
 <div class="code"><pre tabindex="0"><code>vcanctl up
 vcanctl scan
@@ -203,7 +216,7 @@ vcanctl dump can0
 </code></pre></div>
 <p><code>vcan0</code> and <code>vcan1</code> exist from the start and need no hardware. To add more, choose <strong>Add virtual interface…</strong> in the window, or run <code>vcanctl add-virtual vcan 2 5</code> for <code>vcan2</code> to <code>vcan5</code>. They are saved in the configuration.</p>
 <figure><img src="screenshots/add-virtual-interface.png" width="1840" height="875" alt="The dialog that adds virtual interfaces" loading="lazy"><figcaption>The dialog that adds virtual interfaces</figcaption></figure>
-<p>Settings are stored in <code>%APPDATA%\vcan-rs\config.toml</code>, and the log is beside it in <code>vcand.log</code>. To use another configuration file, choose <strong>Configuration &gt; Open…</strong> in the window, which remembers it.</p>
+<p>Settings are stored in <code>%APPDATA%\vcan-rs\config.toml</code> on Windows and in <code>~/.config/vcan-rs/config.toml</code> on Linux, unless <code>XDG_CONFIG_HOME</code> is set. The log is beside the configuration in <code>vcand.log</code>. To use another configuration file, choose <strong>Configuration &gt; Open…</strong> in the window, which remembers it.</p>
 <h2 id="examples">Examples</h2>
 <p>These start from a running broker (<code>vcanctl up</code>). The commands assume that the programs are on the search path. Otherwise type the full path.</p>
 <h3 id="try-it-without-hardware">Try it without hardware</h3>
@@ -236,6 +249,11 @@ with can.Bus(interface="socketcand", channel="vcan0", host="127.0.0.1", port=295
     bus.send(can.Message(arbitration_id=0x123, data=[0xDE, 0xAD], is_extended_id=False))
     print(bus.recv(5))  # The next frame from another program, or None after 5 s
 </code></pre></div>
+<p>On Linux the same interface is also a SocketCAN device:</p>
+<div class="code"><pre tabindex="0"><code>with can.Bus(interface="socketcan", channel="vcan0") as bus:
+    print(bus.recv(5))
+</code></pre></div>
+<p><code>candump vcan0</code> and <code>cansend vcan0 123#DEADBEEF</code> work the same way.</p>
 <p>A program does not receive its own frames. Send one with <code>vcanctl send vcan0 321#01</code> to see it arrive.</p>
 <h3 id="test-in-ci-without-adapters">Test in CI without adapters</h3>
 <p>Two simulated interfaces share a wire in memory. The report says that the result is simulated, so it cannot pass for a hardware test:</p>
@@ -258,12 +276,12 @@ vcantest loopback --interface-a sim0 --interface-b sim1 --count 100 --bidirectio
 </tbody></table></div>
 <p>What a tool does <strong>not</strong> find:</p>
 <ul>
-<li><strong>SocketCAN sockets.</strong> Windows has none, and vcan-rs does not add them. A program that opens a Linux <code>AF_CAN</code> socket, such as <code>candump</code>, needs <code>vcanctl</code> or socketcand instead.</li>
+<li><strong>SocketCAN sockets on Windows.</strong> Windows has none, and vcan-rs does not add them. A program that opens a Linux <code>AF_CAN</code> socket, such as <code>candump</code>, needs <code>vcanctl</code> or socketcand instead. On Linux those programs open the kernel interface directly.</li>
 <li><strong>A serial (COM) port, or a PEAK, Kvaser or Vector device.</strong> Tools that support only those cannot connect.</li>
-<li><strong>The real adapter, while its interface is started.</strong> The broker holds it, so opening it directly fails. Choose the <code>vcan-rs …</code> adapter or a network connection.</li>
+<li><strong>The real adapter, while its interface is started, on Windows.</strong> The broker holds it, so opening it directly fails. Choose the <code>vcan-rs …</code> adapter or a network connection. On Linux the kernel still shares the SocketCAN device.</li>
 </ul>
 <h3 id="start-the-gateway">Start the gateway</h3>
-<p>The window starts the gateway together with the broker. To stop it or start it again, open <strong>CAN tools</strong>. It keeps running after the window closes, and logs to <code>%APPDATA%\vcan-rs\vcan-gateway.log</code>.</p>
+<p>The window starts the gateway together with the broker. To stop it or start it again, open <strong>CAN tools</strong>. It keeps running after the window closes, and logs to <code>%APPDATA%\vcan-rs\vcan-gateway.log</code> on Windows or <code>~/.config/vcan-rs/vcan-gateway.log</code> on Linux. On Linux, <strong>CAN tools</strong> also notes that started interfaces are already SocketCAN devices. USB attach stays a Windows path.</p>
 <figure><img src="screenshots/can-tools.png" width="1840" height="955" alt="The CAN tools tab, with the gateway running and a list of simulated USB adapters" loading="lazy"><figcaption>The CAN tools tab, with the gateway running and a list of simulated USB adapters</figcaption></figure>
 <p>From the command line, start it and keep it running:</p>
 <div class="code"><pre tabindex="0"><code>vcan-gateway
@@ -338,7 +356,8 @@ vcantest loopback --interface-a sim0 --interface-b sim1 --count 100 --bidirectio
 <figure><img src="screenshots/loopback-test.png" width="1840" height="1290" alt="A passed loopback test between can0 and can1" loading="lazy"><figcaption>A passed loopback test between can0 and can1</figcaption></figure>
 <h2 id="good-to-know">Good to know</h2>
 <ul>
-<li><strong>Any program on this computer can transmit</strong> through the broker, also on a real bus. The broker accepts connections from this computer only (port 29536).</li>
+<li><strong>Any program on this computer can transmit</strong> through the broker, also on a real bus. The broker accepts connections from this computer only (port 29536). On Linux, any program that can open the SocketCAN device can also transmit.</li>
+<li><strong>The Linux broker needs <code>CAP_NET_ADMIN</code>.</strong> Without it, start fails with a clear error. The Debian package sets that capability on <code>vcand</code>. For a local build, use <code>setcap</code> as shown under <a href="#build">Build</a>.</li>
 <li><strong>"Sent" does not mean "received".</strong> It means that the adapter's CAN controller took the frame. Another node may not have acknowledged it.</li>
 <li><strong>Lost frames in an adapter.</strong> Rarely, an adapter loses a frame without reporting it. The broker counts it under "TX failed" after one second and does not send it again.</li>
 <li><strong>High load.</strong> On our bench, 240,000 frames at 89% bus load all arrived, but some took up to 0.2 s and 2 were out of order.</li>
