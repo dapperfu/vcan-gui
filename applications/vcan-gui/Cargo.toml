@@ -12,6 +12,10 @@ eframe = "0.38.1"
 rfd = "0.18"
 serde_json.workspace = true
 tray-icon = { version = "0.28.0", default-features = false }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# ksni keeps left-click and tooltips without GTK.
+tray-icon = { version = "0.28.0", default-features = false, features = ["ksni"] }
 vcan-client.workspace = true
 vcan-core.workspace = true
 vcan-diagnostics.workspace = true
