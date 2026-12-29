@@ -229,11 +229,11 @@ SavvyCAN connects over the network, with no driver. The gateway announces its se
 |---|---|---|
 | GVRET | `127.0.0.1` | The first four, as buses 0 to 3 |
 | GVRET | `127.0.0.2`, `127.0.0.3`, … | The next groups of four |
-| socketcand | `127.0.0.1`, port 29537 | One per connection, chosen by name |
+| socketcand | `127.0.0.1`, port 29537 | Every interface, or only those named in the connection |
 
 For GVRET, physical interfaces come first, then virtual ones. With `can0`, `can1`, `vcan0`, `vcan1` and `vcan2`, bus 2 at `127.0.0.1` is `vcan0`, and bus 0 at `127.0.0.2` is `vcan2`. Restart the gateway after adding or removing interfaces, because that can move an interface to another group.
 
-socketcand offers every bound adapter and every virtual interface, also those added while the gateway runs. To connect:
+socketcand offers every bound adapter and every virtual interface, also those added while the gateway runs. SavvyCAN lists them as one entry, for example `can0,can1,vcan0@vcan-rs (can://127.0.0.1:29537)`, which opens each as its own bus. To connect to only one:
 
 1. Choose **Copy socketcand** beside the interface on the **Dashboard**. This copies, for example, `vcan0@vcan-rs (can://127.0.0.1:29537)`.
 2. In SavvyCAN's new connection window, choose **socketcand** and paste it as the bus. Keep the closing bracket, because SavvyCAN reads a wrong port without it.
@@ -265,7 +265,7 @@ To tell simulated adapters from real ones, compare what Windows and the tools re
 
 ### python-can
 
-python-can works best over socketcand, which needs no driver. See the [example](#send-and-receive-from-python).
+python-can works best over socketcand, which needs no driver. See the [example](#send-and-receive-from-python). `can.detect_available_configs("socketcand")` finds every interface while the gateway runs, up to about 30 with the longest names and more with short ones. Tools built on python-can, such as pycangui, use it to fill their list of ports.
 
 Its `gs_usb` interface needs care on Windows:
 

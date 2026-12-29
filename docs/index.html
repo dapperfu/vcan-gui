@@ -275,10 +275,10 @@ vcantest loopback --interface-a sim0 --interface-b sim1 --count 100 --bidirectio
 <p>SavvyCAN connects over the network, with no driver. The gateway announces its servers every two seconds on this computer, and SavvyCAN lists servers that announce themselves. You can also enter them by hand:</p>
 <div class="table"><table><thead><tr><th scope="col">Connection type</th><th scope="col">Address</th><th scope="col">Interfaces</th></tr></thead><tbody><tr><td>GVRET</td><td><code>127.0.0.1</code></td><td>The first four, as buses 0 to 3</td></tr>
 <tr><td>GVRET</td><td><code>127.0.0.2</code>, <code>127.0.0.3</code>, …</td><td>The next groups of four</td></tr>
-<tr><td>socketcand</td><td><code>127.0.0.1</code>, port 29537</td><td>One per connection, chosen by name</td></tr>
+<tr><td>socketcand</td><td><code>127.0.0.1</code>, port 29537</td><td>Every interface, or only those named in the connection</td></tr>
 </tbody></table></div>
 <p>For GVRET, physical interfaces come first, then virtual ones. With <code>can0</code>, <code>can1</code>, <code>vcan0</code>, <code>vcan1</code> and <code>vcan2</code>, bus 2 at <code>127.0.0.1</code> is <code>vcan0</code>, and bus 0 at <code>127.0.0.2</code> is <code>vcan2</code>. Restart the gateway after adding or removing interfaces, because that can move an interface to another group.</p>
-<p>socketcand offers every bound adapter and every virtual interface, also those added while the gateway runs. To connect:</p>
+<p>socketcand offers every bound adapter and every virtual interface, also those added while the gateway runs. SavvyCAN lists them as one entry, for example <code>can0,can1,vcan0@vcan-rs (can://127.0.0.1:29537)</code>, which opens each as its own bus. To connect to only one:</p>
 <ol>
 <li>Choose <strong>Copy socketcand</strong> beside the interface on the <strong>Dashboard</strong>. This copies, for example, <code>vcan0@vcan-rs (can://127.0.0.1:29537)</code>.</li>
 <li>In SavvyCAN's new connection window, choose <strong>socketcand</strong> and paste it as the bus. Keep the closing bracket, because SavvyCAN reads a wrong port without it.</li>
@@ -301,7 +301,7 @@ vcantest loopback --interface-a sim0 --interface-b sim1 --count 100 --bidirectio
 <tr><td>Channels</td><td>One</td></tr>
 </tbody></table></div>
 <h3 id="python-can">python-can</h3>
-<p>python-can works best over socketcand, which needs no driver. See the <a href="#send-and-receive-from-python">example</a>.</p>
+<p>python-can works best over socketcand, which needs no driver. See the <a href="#send-and-receive-from-python">example</a>. <code>can.detect_available_configs("socketcand")</code> finds every interface while the gateway runs, up to about 30 with the longest names and more with short ones. Tools built on python-can, such as pycangui, use it to fill their list of ports.</p>
 <p>Its <code>gs_usb</code> interface needs care on Windows:</p>
 <ul>
 <li>Wait for frames with <code>recv(None)</code> only. With usbip-win2 0.9.8.1, a read that times out returns junk, and later frames are damaged. <code>can.Notifier</code> and <code>recv(timeout)</code> are affected.</li>
