@@ -37,6 +37,8 @@ pub enum BackendKind {
     GsUsb,
     /// In-memory wire for tests. It is never evidence of physical transmission.
     Sim,
+    /// Linux kernel SocketCAN. Windows configs that still say `gs_usb` bind the same way by serial.
+    SocketCan,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
