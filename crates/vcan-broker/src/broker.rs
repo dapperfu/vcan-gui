@@ -144,9 +144,9 @@ impl Broker {
         // Held throughout, so no interface opens an adapter while it is being probed.
         let settings = self.settings.lock().await;
         let mut cache = self.capabilities.lock().await;
-        let mut devices = vcan_gs_usb::list().await.map_err(|e| e.to_string())?;
+        let mut devices = scan_devices().await?;
         for config in &settings.physical {
-            if config.backend != BackendKind::GsUsb {
+            if config.backend == BackendKind::Sim {
                 continue;
             }
             let port = device::resolve(config, &devices).map(|found| found.port.clone());
@@ -166,7 +166,7 @@ impl Broker {
             if running {
                 found.capabilities = cache.get(&key).cloned();
             } else {
-                vcan_gs_usb::probe(found).await;
+                probe_device(found).await;
                 if let Some(capabilities) = &found.capabilities {
                     cache.insert(key, capabilities.clone());
                 }
@@ -212,6 +212,7 @@ impl Broker {
         changed.physical.retain(|item| item.name != name);
         self.commit(&mut settings, changed)?;
         interface.stop().await;
+        restore_kernel(name).await;
         self.remove(name);
         info!(interface = %name, "unbound");
         Ok(())
@@ -258,6 +259,7 @@ impl Broker {
         changed.virtual_.retain(|item| item.name != name);
         self.commit(&mut settings, changed)?;
         interface.stop().await;
+        restore_kernel(name).await;
         self.remove(name);
         Ok(())
     }
@@ -318,6 +320,43 @@ impl Broker {
         for interface in self.all() {
             interface.stop().await;
         }
+    }
+}
+
+/// Purpose: List adapters with the backend this operating system uses.
+/// Reference: plans/20261229_182104_linux-socketcan-gui.md
+async fn scan_devices() -> Result<Vec<DeviceInfo>, String> {
+    #[cfg(target_os = "linux")]
+    {
+        vcan_socketcan::scan().await.map_err(|e| e.to_string())
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        vcan_gs_usb::list().await.map_err(|e| e.to_string())
+    }
+}
+
+async fn probe_device(found: &mut DeviceInfo) {
+    #[cfg(not(target_os = "linux"))]
+    vcan_gs_usb::probe(found).await;
+    #[cfg(target_os = "linux")]
+    let _ = found;
+}
+
+async fn restore_kernel(name: &str) {
+    #[cfg(target_os = "linux")]
+    if let Err(error) = vcan_socketcan::restore(name).await {
+        warn!(interface = %name, %error, "could not restore the kernel interface");
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = name;
+}
+
+/// Restores kernel names and deletes `vcan` devices this broker created.
+pub async fn release_kernel(&self) {
+    #[cfg(target_os = "linux")]
+    if let Err(error) = vcan_socketcan::shutdown().await {
+        warn!(%error, "could not release SocketCAN interfaces");
     }
 }
 
