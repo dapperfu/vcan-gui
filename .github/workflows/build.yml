@@ -52,7 +52,16 @@ jobs:
           # Rust, Git and 7-Zip come from the runner.
           path-type: inherit
           install: make
-      - run: make win
+      - name: make win
+        run: |
+          set -o pipefail
+          log=$(cygpath "$RUNNER_TEMP")/make-win.log
+          make win 2>&1 | tee "$log" || {
+              # An annotation shows the errors on the page of the run. It is one line, with %0A for each line break.
+              text=$({ grep -A 12 '^error' "$log" | head -n 60; tail -n 15 "$log"; } | tr -d '\r' | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+              echo "::error title=make win failed::$text"
+              exit 1
+          }
       - name: Extract the archive and start a program
         run: |
           build/win/*.exe -y "-o$(cygpath -w "$RUNNER_TEMP")\\extracted"
