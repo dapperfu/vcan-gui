@@ -1,6 +1,8 @@
 //! Purpose: Prove a kernel `vcan` device carries frames both ways through the SocketCAN link.
 //! Reference: plans/20261229_182104_linux-socketcan-gui.md
 
+#![cfg(target_os = "linux")]
+
 use std::{
     process::{Command, Stdio},
     time::Duration,
