@@ -1,0 +1,100 @@
+# Purpose: Build the Windows and Linux packages, and publish them when a version tag is pushed.
+# Rationale: A release waits for both packages, so keeping four releases keeps four builds of each system.
+# Constraints: The tag must be v<version of Cargo.toml>. Pushes to main are built and checked, but not published.
+# Reference: plans/20261229_220700_github-actions-releases.md
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
+
+jobs:
+  linux:
+    # Programs built on a newer system do not start on an older one.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that the tag matches Cargo.toml
+        if: github.ref_type == 'tag'
+        run: grep -qxF "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - run: make deb-test
+      - run: make deb
+      - name: Install the package and start a program
+        run: |
+          sudo apt-get install -y ./build/*.deb
+          vcanctl --version
+          getcap /usr/bin/vcand | grep cap_net_admin
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: build/*.deb
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          # Rust, Git and 7-Zip come from the runner.
+          path-type: inherit
+          install: make
+      - run: make win
+      - name: Extract the archive and start a program
+        run: |
+          build/win/*.exe -y "-o$(cygpath -w "$RUNNER_TEMP")\\extracted"
+          "$(cygpath "$RUNNER_TEMP")/extracted/vcan-rs/vcanctl.exe" --version
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: build/win/*.exe
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [linux, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    # Two releases at once could each delete the wrong ones.
+    concurrency: release
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish both packages
+        env:
+          NOTES: |
+            **Windows (64-bit):** download the `.exe`, start it and choose a folder. Then start `vcan-gui.exe` in the new `vcan-rs` folder. The file is not signed, so Windows may warn about an unknown publisher.
+
+            **Linux (64-bit, Ubuntu 24.04 or newer):** download the `.deb` and run `sudo apt install ./<file>.deb`.
+        run: |
+          # GitHub replaces ~ in file names. The label after # keeps the exact name.
+          files=()
+          for file in dist/*; do files+=("$file#$(basename "$file")"); done
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "vcan-rs $GITHUB_REF_NAME" --notes "$NOTES" "${files[@]}"
+      - name: Keep the last four releases
+        run: |
+          gh release list --exclude-drafts --limit 100 --json tagName,publishedAt \
+            --jq 'sort_by(.publishedAt) | reverse | .[4:][].tagName' |
+            xargs -r -n 1 gh release delete --yes
