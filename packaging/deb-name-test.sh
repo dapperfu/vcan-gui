@@ -1,6 +1,7 @@
 #!/bin/sh
-# Purpose: Check Debian package filenames against the provenance rule.
+# Purpose: Check package filenames against the provenance rule.
 # Reference: plans/20261229_182104_linux-socketcan-gui.md
+# Reference: plans/20261229_220700_github-actions-releases.md
 # Reference: .claude/rules/packaging.md
 set -eu
 
@@ -36,6 +37,9 @@ commit=$(git rev-parse HEAD | cut -c1-12)
 got=$(DEB_TAG= "$script" powerpc-vle-llvm)
 expect 'untagged clean' "powerpc-vle-llvm~git20261208.${commit}.deb" "$got"
 
+got=$(DEB_TAG= "$script" powerpc-vle-llvm exe)
+expect 'untagged clean exe' "powerpc-vle-llvm~git20261208.${commit}.exe" "$got"
+
 printf 'dirty\n' >> file
 got=$("$script" powerpc-vle-llvm)
 expect 'untagged dirty' "powerpc-vle-llvm~git20261208.${commit}.dirty.deb" "$got"
@@ -48,6 +52,9 @@ expect 'tagged clean' "powerpc-vle-llvm-v1.0.0~git20261208.${commit}.deb" "$got"
 printf 'dirty\n' >> file
 got=$("$script" powerpc-vle-llvm)
 expect 'tagged dirty' "powerpc-vle-llvm-v1.0.0~git20261208.${commit}.dirty.deb" "$got"
+
+got=$("$script" powerpc-vle-llvm exe)
+expect 'tagged dirty exe' "powerpc-vle-llvm-v1.0.0~git20261208.${commit}.dirty.exe" "$got"
 git checkout -q -- file
 
 printf 'two\n' > file
