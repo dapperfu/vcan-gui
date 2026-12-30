@@ -1,7 +1,7 @@
 #!/bin/sh
 # Purpose: Print the filename of a Debian package or a Windows archive from Git provenance.
-# Constraints: Usage: deb-name.sh [name] [extension]. The extension is deb unless given.
 # Rationale: The filename must name the exact commit, and must not borrow an ancestor tag.
+# Constraints: Usage: deb-name.sh [name] [extension]. The extension is deb unless given.
 # Constraints: Fails when Git metadata is missing, or when several tags point at HEAD and none was chosen.
 # Reference: plans/20261229_182104_linux-socketcan-gui.md
 # Reference: plans/20261229_220700_github-actions-releases.md
