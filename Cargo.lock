@@ -4153,7 +4153,7 @@ checksum = "ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65"
 
 [[package]]
 name = "vcan-broker"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde_json",
  "tokio",
@@ -4166,7 +4166,7 @@ dependencies = [
 
 [[package]]
 name = "vcan-client"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4179,7 +4179,7 @@ dependencies = [
 
 [[package]]
 name = "vcan-compat"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "vcan-core",
  "vcan-protocol",
@@ -4187,7 +4187,7 @@ dependencies = [
 
 [[package]]
 name = "vcan-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bitflags 2.13.2",
  "serde",
@@ -4198,7 +4198,7 @@ dependencies = [
 
 [[package]]
 name = "vcan-diagnostics"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4212,7 +4212,7 @@ dependencies = [
 
 [[package]]
 name = "vcan-gateway"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "clap",
  "tokio",
@@ -4226,7 +4226,7 @@ dependencies = [
 
 [[package]]
 name = "vcan-gs-usb"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "nusb",
  "tokio",
@@ -4235,7 +4235,7 @@ dependencies = [
 
 [[package]]
 name = "vcan-gui"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "clap",
  "eframe",
@@ -4252,7 +4252,7 @@ dependencies = [
 
 [[package]]
 name = "vcan-protocol"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4261,7 +4261,7 @@ dependencies = [
 
 [[package]]
 name = "vcan-socketcan"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "futures",
  "rtnetlink",
@@ -4272,7 +4272,7 @@ dependencies = [
 
 [[package]]
 name = "vcan-vector"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "libloading",
  "thiserror 2.0.24",
@@ -4283,7 +4283,7 @@ dependencies = [
 
 [[package]]
 name = "vcanctl"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "clap",
  "serde_json",
@@ -4293,7 +4293,7 @@ dependencies = [
 
 [[package]]
 name = "vcand"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "clap",
  "tokio",
@@ -4305,7 +4305,7 @@ dependencies = [
 
 [[package]]
 name = "vcantest"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "clap",
  "vcan-client",
