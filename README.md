@@ -2,13 +2,13 @@
 
 vcan-rs simplifies CAN bus management on Windows and Linux. Virtual CAN Manager is the window for that work: bind each adapter to a lasting name, start and stop buses, add virtual interfaces, and give other CAN tools access. A background program, the broker, owns the adapters and shares them, together with the virtual buses, between any number of programs. Interfaces keep their names when adapters are unplugged or the computer restarts.
 
-Version 0.1.0 supports GS-USB adapters such as CANable, and virtual interfaces, on Windows and Linux. On Linux the broker uses the kernel SocketCAN drivers, so `candump`, `cansend` and python-can can open the same `can0` or `vcan0` at the same time. On Windows the same names are shared through the broker, because Windows has no SocketCAN of its own.
+Version 0.2.0 supports GS-USB adapters such as CANable, and virtual interfaces, on Windows and Linux. On Linux the broker uses the kernel SocketCAN drivers, so `candump`, `cansend` and python-can can open the same `can0` or `vcan0` at the same time. On Windows the same names are shared through the broker, because Windows has no SocketCAN of its own.
 
 ![The Linux dashboard of Virtual CAN Manager with two CANable adapters and two virtual buses](docs/screenshots/linux-dashboard.png)
 
 *Linux pictures show two CANable adapters on this bench. Windows pictures show a demo with simulated adapters.*
 
-**Contents:** [Why](#why-vcan-rs) · [How it works](#how-it-works) · [Virtual CAN Manager](#virtual-can-manager) · [Build](#build) · [Windows installer](#windows-installer) · [Debian package](#debian-package) · [Prepare an adapter](#prepare-an-adapter) · [First use](#first-use) · [Examples](#examples) · [Use existing tools](#how-existing-tools-see-the-interfaces) · [Tray icon](#tray-icon) · [Loopback test](#loopback-test) · [Good to know](#good-to-know) · [Write a client](#write-a-client)
+**Contents:** [Why](#why-vcan-rs) · [How it works](#how-it-works) · [Virtual CAN Manager](#virtual-can-manager) · [Download](#download) · [Build](#build) · [Windows packages](#windows-packages) · [Debian package](#debian-package) · [Prepare an adapter](#prepare-an-adapter) · [First use](#first-use) · [Examples](#examples) · [Use existing tools](#how-existing-tools-see-the-interfaces) · [Tray icon](#tray-icon) · [Loopback test](#loopback-test) · [Good to know](#good-to-know) · [Write a client](#write-a-client)
 
 ## Why vcan-rs
 
@@ -67,6 +67,17 @@ On Windows the second tab is **USB devices**. It lists GS-USB adapters that have
 
 **Loopback test** sends numbered frames from one named interface to the other. **Log** shows the broker log. Minimise the window and it moves to the tray, as described under [Tray icon](#tray-icon).
 
+## Download
+
+Ready packages for 64-bit Windows and Linux are under [Releases](https://github.com/dapperfu/vcan-gui/releases). The last four builds of each are kept.
+
+- **Windows:** download the `.exe`, start it and choose a folder. Then start `vcan-gui.exe` in the new `vcan-rs` folder. The file is not signed, so Windows may warn about an unknown publisher.
+- **Linux:** download the `.deb` and install it with `sudo apt install ./<file>.deb`. It needs Ubuntu 24.04 or another system with glibc 2.39 or newer.
+
+File names tell which source they were built from: the version tag, then the date and the ID of the Git commit. GitHub shows a `.` in place of the `~` in the name of a downloaded file.
+
+To publish a release, set the version in `Cargo.toml`, commit, and push a tag with the same version, for example `v0.2.0`. GitHub Actions then builds both packages. Pushes to `main` are built as a check, without a release.
+
 ## Build
 
 Install Rust 1.95 or newer. On Windows use the MSVC toolchain. Then run:
@@ -88,13 +99,23 @@ sudo modprobe vcan
 
 After changing this guide, run `make docs`. It rebuilds the web version, `docs/index.html`, and needs Python 3.10 or newer. If Python has another name on your computer, use for example `make docs PYTHON=python3`.
 
-## Windows installer
+## Windows packages
 
 ```powershell
 make win
 ```
 
-This builds `build\win\vcan-rs-<tag>_<date><time>[+dirty]-setup.exe`, one file with all programs, this guide and the licences. Besides the tools above, it needs NSIS: `pacman -S mingw-w64-ucrt-x86_64-nsis`, with MSYS2's `ucrt64\bin` folder on the search path. The first build takes several minutes.
+This builds `build\win\vcan-rs[-tag]~gitYYYYMMDD.commit[.dirty].exe`, a self-extracting archive with all programs, this guide and the licences. Besides the tools above, it needs [7-Zip](https://www.7-zip.org) in its default folder, or `SEVENZIP` set to the path of `7z.exe`. The first build takes several minutes. To extract without questions, run the file with `-y -oC:\folder`.
+
+To upgrade, first exit the window from its tray icon, then run `vcan-gateway stop` and `vcanctl down`, and extract to the same folder. To uninstall, stop the programs in the same way and delete the folder. Your settings are kept.
+
+For an installer with a Start menu entry and an uninstaller, run:
+
+```powershell
+make win-installer
+```
+
+This builds `build\win\vcan-rs-setup[-tag]~gitYYYYMMDD.commit[.dirty].exe`. Instead of 7-Zip it needs NSIS: `pacman -S mingw-w64-ucrt-x86_64-nsis`, with MSYS2's `ucrt64\bin` folder on the search path.
 
 - **Folder:** the installer proposes `C:\e200-toolchain`. Programs go to `bin`, beside the toolchain, and the rest to `share\vcan-rs`.
 - **Start:** open **Virtual CAN Manager** in the Start menu. The search path is not changed, so type the full path for the command-line programs, for example `C:\e200-toolchain\bin\vcanctl status`.
