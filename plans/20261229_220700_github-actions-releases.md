@@ -29,7 +29,7 @@ GitHub replaces `~` in the names of release files with `.`. The release shows th
 
 - [x] R01 Save this plan
 - [x] R02 One script names `.deb` and `.exe` files, with tests
-- [ ] R03 `make win` builds the self-extracting archive
+- [x] R03 `make win` builds the self-extracting archive
 - [ ] R04 Workflow for builds and releases
 - [ ] R05 Guide for downloads and `make win`
 - [ ] R06 Version 0.2.0 is released with both files
