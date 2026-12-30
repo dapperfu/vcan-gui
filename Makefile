@@ -15,9 +15,13 @@ build:
 	cp $(addprefix $(OUTPUT)/,$(PROGRAMS)) build/
 
 # Reference: plans/20261227_210151_windows-installer.md
-.PHONY: win
+# Reference: plans/20261229_220700_github-actions-releases.md
+.PHONY: win win-installer
 win:
 	sh packaging/win.sh
+
+win-installer:
+	sh packaging/win.sh installer
 
 # Reference: plans/20261229_182104_linux-socketcan-gui.md
 .PHONY: deb deb-test
