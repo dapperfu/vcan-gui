@@ -6,7 +6,8 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
-[dependencies]
+# Empty on other systems, so that a build of the whole workspace works there.
+[target.'cfg(target_os = "linux")'.dependencies]
 futures = "0.3"
 rtnetlink = "0.24"
 socketcan = { version = "4", default-features = false, features = ["netlink", "tokio"] }
