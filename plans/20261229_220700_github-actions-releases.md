@@ -32,4 +32,4 @@ GitHub replaces `~` in the names of release files with `.`. The release shows th
 - [x] R03 `make win` builds the self-extracting archive
 - [x] R04 Workflow for builds and releases
 - [x] R05 Guide for downloads and `make win`
-- [ ] R06 Version 0.2.0 is released with both files
+- [x] R06 Version 0.2.0 is released with both files
